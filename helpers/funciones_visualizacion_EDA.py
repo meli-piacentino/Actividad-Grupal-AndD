@@ -1,6 +1,14 @@
 import matplotlib.pyplot as plt
+from matplotlib.lines import Line2D
 import seaborn as sns
+import numpy as np
 import pandas as pd
+import math
+
+# Colores para visualizaciones
+COLOR = "#8075C9"
+COLOR_OTROS = "#B8B8C8"
+COLOR_MISSING = "#E88D67"
 
 # FUNCIONES PARA VARIABLES NUMERICAS
 # Función para graficar
@@ -471,4 +479,583 @@ def plot_categorical_pie(
 
     return ax
 
+def plot_distributions(df, columns=None, n_cols=2, sample_size=1000, figsize=None):
+    """
+    Visualiza la distribución de variables numéricas.
 
+    Incluye:
+    - Boxplot superior
+    - Histograma de frecuencias inferior
+    - Media, mediana y moda
+    - Outliers identificados mediante IQR
+    - Valores originales, sin transformaciones
+
+    Parámetros
+    ----------
+    df : pd.DataFrame
+        DataFrame que contiene los datos.
+    columns : list, opcional
+        Variables a analizar. Si es None, selecciona las numéricas.
+    n_cols : int
+        Cantidad de columnas de gráficos.
+    sample_size : int
+        Máximo de puntos normales y outliers a mostrar por separado.
+    figsize : tuple, opcional
+        Tamaño de la figura.
+
+    Retorna
+    -------
+    fig : matplotlib.figure.Figure
+    """
+
+    sns.set_theme(style="whitegrid", context="notebook")
+
+    if columns is None:
+        columns = df.select_dtypes(include="number").columns.tolist()
+
+    if not columns:
+        raise ValueError("No hay variables numéricas para graficar.")
+
+    # Paleta
+    colors = {
+        "box": "#A5A0D1",
+        "hist": "#8196C9",
+        "normal": "#7BADE2",
+        "outlier": "#D94683",
+        "media": "#2563EB",
+        "mediana": "#F59E0B",
+        "moda": "#10B981"
+    }
+
+    n_rows = math.ceil(len(columns) / n_cols)
+
+    if figsize is None:
+        figsize = (8.5 * n_cols, 4.5 * n_rows)
+
+    fig = plt.figure(figsize=figsize)
+
+    outer = fig.add_gridspec(
+        n_rows,
+        n_cols,
+        hspace=0.48,
+        wspace=0.22,
+        left=0.06,
+        right=0.97,
+        top=0.94,
+        bottom=0.05
+    )
+
+    rng = np.random.default_rng(42)
+
+    for i, variable in enumerate(columns):
+
+        row, col = divmod(i, n_cols)
+
+        inner = outer[row, col].subgridspec(
+            2, 1,
+            height_ratios=[0.85, 2],
+            hspace=0.08
+        )
+
+        ax_hist = fig.add_subplot(inner[1])
+        ax_box = fig.add_subplot(inner[0], sharex=ax_hist)
+
+        s = df[variable].dropna()
+
+        if s.empty:
+            ax_box.set_visible(False)
+            ax_hist.set_visible(False)
+            continue
+
+        # =====================================
+        # ESTADÍSTICAS
+        # =====================================
+
+        media = s.mean()
+        mediana = s.median()
+        moda = s.mode().iloc[0]
+
+        q1, q3 = s.quantile([0.25, 0.75])
+        iqr = q3 - q1
+
+        lower = q1 - 1.5 * iqr
+        upper = q3 + 1.5 * iqr
+
+        mask = (s < lower) | (s > upper)
+
+        normales = s[~mask]
+        outliers = s[mask]
+
+        # =====================================
+        # BOXPLOT SUPERIOR
+        # =====================================
+
+        ax_box.boxplot(
+            s,
+            vert=False,
+            positions=[0.72],
+            widths=0.28,
+            patch_artist=True,
+            showfliers=False,
+            boxprops={
+                "facecolor": colors["box"],
+                "edgecolor": "#57528A",
+                "linewidth": 1.3
+            },
+            medianprops={
+                "color": "#312E81",
+                "linewidth": 2.3
+            },
+            whiskerprops={
+                "color": "#57528A",
+                "linewidth": 1.3
+            },
+            capprops={
+                "color": "#57528A",
+                "linewidth": 1.3
+            }
+        )
+
+        # Observaciones normales
+        normales_sample = normales.sample(
+            n=min(len(normales), sample_size),
+            random_state=42
+        )
+
+        ax_box.scatter(
+            normales_sample,
+            0.25 + rng.uniform(-0.07, 0.07, len(normales_sample)),
+            s=10,
+            color=colors["normal"],
+            alpha=0.4,
+            edgecolors="none"
+        )
+
+        # Outliers
+        outliers_sample = outliers.sample(
+            n=min(len(outliers), sample_size),
+            random_state=42
+        )
+
+        ax_box.scatter(
+            outliers_sample,
+            0.25 + rng.uniform(-0.08, 0.08, len(outliers_sample)),
+            s=11,
+            color=colors["outlier"],
+            alpha=0.5,
+            edgecolors="none"
+        )
+
+        ax_box.set_ylim(0.05, 1.05)
+        ax_box.set_yticks([])
+        ax_box.tick_params(axis="x", bottom=False, labelbottom=False)
+        ax_box.grid(False)
+
+        sns.despine(ax=ax_box, left=True, bottom=True)
+
+        # =====================================
+        # HISTOGRAMA INFERIOR
+        # =====================================
+
+        # Bins enteros para variables de conteo
+        if np.all(np.isclose(s, np.round(s))):
+            bins = np.arange(
+                np.floor(s.min()) - 0.5,
+                np.ceil(s.max()) + 1.5,
+                1
+            )
+        else:
+            bins = "auto"
+
+        sns.histplot(
+            s,
+            bins=bins,
+            ax=ax_hist,
+            color=colors["hist"],
+            edgecolor="white",
+            linewidth=0.4,
+            alpha=0.85
+        )
+
+        # Medidas de tendencia central
+        stats = [
+            ("Media", media, colors["media"], "--"),
+            ("Mediana", mediana, colors["mediana"], "-."),
+            ("Moda", moda, colors["moda"], ":")
+        ]
+
+        handles = []
+
+        for name, value, color, linestyle in stats:
+
+            ax_hist.axvline(
+                value,
+                color=color,
+                linestyle=linestyle,
+                linewidth=2,
+                zorder=5
+            )
+
+            handles.append(
+                Line2D(
+                    [0], [0],
+                    color=color,
+                    linestyle=linestyle,
+                    lw=2,
+                    label=f"{name}: {value:.2f}"
+                )
+            )
+
+        ax_hist.legend(
+            handles=handles,
+            loc="upper right",
+            fontsize=9,
+            frameon=True,
+            facecolor="white",
+            edgecolor="#E5E7EB",
+            framealpha=0.95
+        )
+
+        # =====================================
+        # FORMATO
+        # =====================================
+
+        n_outliers = len(outliers)
+        pct = 100 * n_outliers / len(s)
+
+        ax_box.set_title(
+            variable.replace("_", " ").title(),
+            fontsize=13,
+            fontweight="bold",
+            loc="left",
+            pad=13
+        )
+
+        ax_box.text(
+            1, 1.15,
+            f"Outliers: {n_outliers:,} ({pct:.1f}%)",
+            transform=ax_box.transAxes,
+            ha="right",
+            fontsize=9,
+            color=colors["outlier"]
+        )
+
+        ax_hist.set_xlabel("Valor", fontsize=10)
+        ax_hist.set_ylabel("Frecuencia", fontsize=10)
+
+        ax_hist.grid(axis="y", alpha=0.2)
+        ax_hist.grid(axis="x", visible=False)
+        ax_hist.set_axisbelow(True)
+
+        sns.despine(ax=ax_hist)
+
+    fig.suptitle(
+        "Distribución de variables numéricas",
+        fontsize=22,
+        fontweight="bold",
+        y=0.985
+    )
+
+def plot_categorical_distributions(
+    df,
+    columns,
+    n_cols=2,
+    top_n=8,
+    max_plots_per_figure=8,
+    title="Distribución de variables categóricas"
+):
+    """
+    Visualiza distribuciones categóricas.
+
+    - Divide las variables en varias figuras.
+    - Utiliza porcentajes.
+    - Mantiene una escala común de 0 a 100 %.
+    - Agrupa categorías poco frecuentes en 'Otros'.
+    - Identifica valores faltantes, incluyendo '?'.
+    """
+
+    COLOR_BARRA = "#8075C9"
+    COLOR_OTROS = "#B8B8C8"
+    COLOR_MISSING = "#E88D67"
+
+    if not columns:
+        raise ValueError("No se especificaron variables categóricas.")
+
+    figures = []
+
+    for start in range(0, len(columns), max_plots_per_figure):
+
+        subset = columns[start:start + max_plots_per_figure]
+        n_rows = math.ceil(len(subset) / n_cols)
+
+        fig, axes = plt.subplots(
+            n_rows,
+            n_cols,
+            figsize=(16, n_rows * 3.8),
+            constrained_layout=True,
+            squeeze=False
+        )
+
+        axes = axes.flatten()
+
+        for i, column in enumerate(subset):
+
+            ax = axes[i]
+
+            values = (
+                df[column]
+                .astype("string")
+                .str.strip()
+                .replace({"?": pd.NA, "": pd.NA})
+                .fillna("Sin datos")
+            )
+
+            counts = values.value_counts()
+            n_unique = counts.size
+
+            # Separar faltantes para que no queden ocultos
+            missing = counts.get("Sin datos", 0)
+            counts = counts.drop("Sin datos", errors="ignore")
+            
+            top = counts.head(top_n).copy()
+
+            if len(counts) > top_n:
+                top.loc["Otros"] = counts.iloc[top_n:].sum()
+
+            if missing > 0:
+                top.loc["Sin datos"] = missing
+
+            percentages = (top / len(values) * 100).sort_values(
+                ascending=False
+            )
+
+            colors = [
+                COLOR_MISSING if cat == "Sin datos"
+                else COLOR_OTROS if cat == "Otros"
+                else COLOR_BARRA
+                for cat in percentages.index
+            ]
+
+            bars = ax.barh(
+                percentages.index,
+                percentages.values,
+                color=colors,
+                height=0.65
+            )
+
+            ax.invert_yaxis()
+
+            # Etiquetas de porcentaje
+            for bar, pct in zip(bars, percentages.values):
+
+                inside = pct >= 85
+
+                ax.text(
+                    pct - 1.5 if inside else pct + 1.5,
+                    bar.get_y() + bar.get_height() / 2,
+                    f"{pct:.1f}%",
+                    va="center",
+                    ha="right" if inside else "left",
+                    fontsize=9,
+                    color="white" if inside else "#374151"
+                )
+
+            ax.set_title(
+                column.replace("_", " ").title(),
+                loc="left",
+                fontsize=12,
+                fontweight="bold",
+                pad=17
+            )
+
+            ax.text(
+                1, 1.04,
+                f"{n_unique} categorías",
+                transform=ax.transAxes,
+                ha="right",
+                fontsize=9,
+                color="gray"
+            )
+
+            ax.set_xlim(0, 110)
+            ax.set_xticks([0, 25, 50, 75, 100])
+            ax.set_xticklabels(["0%", "25%", "50%", "75%", "100%"])
+
+            ax.grid(axis="x", alpha=0.15)
+            ax.set_axisbelow(True)
+
+            ax.spines[["top", "right", "left"]].set_visible(False)
+            ax.tick_params(axis="y", length=0)
+
+        for ax in axes[len(subset):]:
+            ax.remove()
+
+        fig.suptitle(
+            title,
+            fontsize=17,
+            fontweight="bold"
+        )
+
+        plt.show()
+        figures.append(fig)
+
+    return figures
+
+def plot_resumen_faltantes(resumen, top_n=20, solo_faltantes=True):
+    """Barras horizontales de porcentajes de faltantes."""
+    datos = resumen.copy()
+    if solo_faltantes:
+        datos = datos[datos['Faltantes (%)'] > 0]
+    datos = datos.nlargest(top_n, 'Faltantes (%)').sort_values('Faltantes (%)')
+    if datos.empty:
+        print('No hay variables con faltantes en la selección.')
+        return None
+    COLOR = "#8075C9"
+
+    fig, ax = plt.subplots(figsize=(10, max(3, len(datos) * 0.38)))
+
+    ax.barh(
+        datos["Variable"],
+        datos["Faltantes (%)"],
+        color=COLOR
+    )
+    for y, pct in enumerate(datos['Faltantes (%)']):
+        ax.text(min(pct + 1, 100), y, f'{pct:.1f}%', va='center', fontsize=9)
+    ax.set_xlim(0, 110)
+    ax.set_xlabel('Faltantes (%)')
+    ax.set_title('Proporción de datos faltantes')
+    ax.grid(axis='x', alpha=.2)
+    ax.set_axisbelow(True)
+    sns.despine(ax=ax, left=True)
+    fig.tight_layout()
+    return fig
+
+
+def plot_faltantes_por_grupo(tabla, variable='', grupo='', top_n=20):
+    """Muestra cómo cambia la tasa de faltantes según un grupo observado."""
+    datos = tabla.nlargest(top_n, 'Faltantes (%)').sort_values('Faltantes (%)')
+    if datos.empty:
+        print('No hay grupos que cumplan el mínimo de registros.')
+        return None
+    fig, ax = plt.subplots(figsize=(10, max(3, 0.42 * len(datos))))
+    ax.barh(datos['Grupo'], datos['Faltantes (%)'], color=COLOR)
+    for y, (_, row) in enumerate(datos.iterrows()):
+        ax.text(min(row['Faltantes (%)'] + 1, 100), y,
+                f"{row['Faltantes (%)']:.1f}% (n={int(row['Registros']):,})",
+                va='center', fontsize=9)
+    ax.set_xlim(0, 120)
+    ax.set_xlabel('Faltantes (%)')
+    ax.set_title(f"Ausencia de {variable} según {grupo}".strip())
+    ax.grid(axis='x', alpha=.2)
+    ax.set_axisbelow(True)
+    sns.despine(ax=ax, left=True)
+    fig.tight_layout()
+    return fig
+
+
+def plot_matriz_asociaciones(matriz, metodo='spearman', annot=None, figsize=None):
+    """Mapa de calor para matrices de Spearman, V de Cramér, Eta² o faltantes.
+
+    'spearman' y 'faltantes' usan escala -1..1; 'cramers' y 'eta' usan 0..1.
+    """
+    if matriz.empty:
+        print('La matriz está vacía.')
+        return None
+    metodo = metodo.lower()
+    if metodo not in {'spearman', 'cramers', 'eta', 'faltantes'}:
+        raise ValueError("metodo debe ser 'spearman', 'cramers', 'eta' o 'faltantes'")
+    titulos = {'spearman': 'Correlaciones de Spearman',
+               'cramers': 'Asociación categórica: V de Cramér',
+               'eta': 'Asociación categórica-numérica: η²',
+               'faltantes': 'Coincidencia de faltantes: coeficiente phi'}
+    n_f, n_c = matriz.shape
+    if figsize is None:
+        figsize = (max(7, n_c * .78 + 2), max(5, n_f * .40 + 2))
+    if annot is None:
+        annot = n_f <= 14 and n_c <= 14
+    signed = metodo in {'spearman', 'faltantes'}
+    mask = matriz.isna().to_numpy()
+    if n_f == n_c and list(matriz.index) == list(matriz.columns):
+        mask = mask | np.triu(np.ones_like(mask, dtype=bool), k=1)
+    fig, ax = plt.subplots(figsize=figsize)
+    sns.heatmap(matriz, mask=mask, ax=ax, cmap='coolwarm' if signed else 'Purples',
+                vmin=-1 if signed else 0, vmax=1, center=0 if signed else None,
+                annot=annot, fmt='.2f', linewidths=.3,
+                cbar_kws={'label': 'Correlación' if signed else 'Asociación'})
+    ax.set_title(titulos[metodo], fontsize=14, fontweight='bold')
+    ax.tick_params(axis='x', labelrotation=50, labelsize=9)
+    ax.tick_params(axis='y', labelsize=9)
+    fig.tight_layout()
+    return fig
+
+
+def plot_asociaciones_objetivo(resumen, medida='V de Cramér', top_n=15):
+    """Ranking de asociaciones con el objetivo, por medida estadística.
+
+    Graficar V de Cramér y Eta² por separado: no son equivalentes.
+    """
+    datos = resumen[(resumen['Medida'] == medida) & resumen['Asociación'].notna()]
+    datos = datos.nlargest(top_n, 'Asociación').sort_values('Asociación')
+    if datos.empty:
+        print(f'No hay resultados disponibles para {medida}.')
+        return None
+    fig, ax = plt.subplots(figsize=(10, max(3.5, 0.4 * len(datos))))
+    ax.barh(datos['Variable'], datos['Asociación'], color=COLOR)
+    for y, val in enumerate(datos['Asociación']):
+        ax.text(val + .01, y, f'{val:.3f}', va='center', fontsize=9)
+    ax.set_xlim(0, min(1.1, max(.1, datos['Asociación'].max() * 1.25)))
+    ax.set_xlabel(medida)
+    ax.set_title(f'Asociaciones con readmitted ({medida})', fontsize=13)
+    ax.grid(axis='x', alpha=.2)
+    ax.set_axisbelow(True)
+    sns.despine(ax=ax, left=True)
+    fig.tight_layout()
+    return fig
+
+
+def plot_categorica_vs_objetivo(df, variable, objetivo='readmitted', top_n=12, min_registros=30):
+    """Barras apiladas: distribución % del objetivo por categoría.
+
+    Conserva las categorías del objetivo original (NO, >30, <30).
+    Se muestran las categorías más frecuentes con >= min_registros.
+    """
+    datos = df[[variable, objetivo]].dropna().copy()
+    frec = datos[variable].value_counts()
+    categorias = frec[frec >= min_registros].head(top_n).index
+    datos = datos[datos[variable].isin(categorias)]
+    if datos.empty:
+        print('No hay categorías suficientes para graficar.')
+        return None
+    tabla = 100 * pd.crosstab(datos[variable], datos[objetivo], normalize='index')
+    tabla = tabla.reindex(categorias)
+    fig, ax = plt.subplots(figsize=(11, max(4, .44 * len(tabla))))
+    tabla.plot(kind='barh', stacked=True, ax=ax, width=.75)
+    ax.invert_yaxis()
+    ax.set_xlim(0, 100)
+    ax.set_xlabel('Distribución de readmisión dentro de cada categoría (%)')
+    ax.set_ylabel(variable)
+    ax.set_title(f'{objetivo} según {variable}')
+    ax.grid(axis='x', alpha=.2)
+    ax.set_axisbelow(True)
+    ax.legend(title=objetivo, bbox_to_anchor=(1.02, 1), loc='upper left')
+    sns.despine(ax=ax, left=True)
+    fig.tight_layout()
+    return fig
+
+
+def plot_numerica_vs_objetivo(df, numerica, objetivo='readmitted', showfliers=False):
+    """Boxplot de una numérica por clases de readmisión; no elimina valores extremos."""
+    datos = df[[numerica, objetivo]].dropna().copy()
+    if datos.empty:
+        print('No hay pares válidos para graficar.')
+        return None
+    fig, ax = plt.subplots(figsize=(8, 4.8))
+    sns.boxplot(data=datos, x=objetivo, y=numerica, ax=ax,
+                showfliers=showfliers, color=COLOR)
+    ax.set_title(f'{numerica} según {objetivo}')
+    ax.set_ylabel(numerica)
+    ax.grid(axis='y', alpha=.2)
+    ax.set_axisbelow(True)
+    sns.despine(ax=ax)
+    fig.tight_layout()
+    return fig
