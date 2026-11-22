@@ -151,8 +151,17 @@ def resumen_distribuciones(df, variables):
     resumen["Skewness"] = datos.skew()
     resumen["Tipo de asimetría"] = resumen["Skewness"].apply(classify_skewness)
 
+    # pandas.kurt() returns Fisher's excess kurtosis (normal distribution = 0).
     resumen["Kurtosis"] = datos.kurt()
     resumen["Tipo de curtosis"] = resumen["Kurtosis"].apply(classify_kurtosis)
+
+    q1 = datos.quantile(0.25)
+    q3 = datos.quantile(0.75)
+    resumen["ICR"] = q3 - q1
+    resumen["Rango"] = datos.max() - datos.min()
+    resumen["ICR (% rango)"] = (
+        100 * resumen["ICR"] / resumen["Rango"].replace(0, np.nan)
+    )
 
     resumen["Ceros (%)"] = (datos == 0).mean() * 100
     resumen["Varianza/Media"] = (
@@ -229,6 +238,96 @@ def matriz_spearman(df, numericas, min_periodos=20):
     valido = datos.notna().astype('int64')
     n_pares = valido.T @ valido
     return corr, n_pares
+
+
+def matriz_kendall(df, numericas, min_periodos=20):
+    """Devuelve tau-b de Kendall y matriz N de pares completos."""
+    datos = df[list(numericas)].apply(pd.to_numeric, errors='coerce')
+    corr = datos.corr(method='kendall', min_periods=min_periodos)
+    valido = datos.notna().astype('int64')
+    n_pares = valido.T @ valido
+    for columna in datos:
+        if (
+            datos[columna].nunique(dropna=True) > 1
+            and n_pares.loc[columna, columna] >= min_periodos
+        ):
+            corr.loc[columna, columna] = 1.0
+    return corr, n_pares
+
+
+def coeficiente_phi(serie_a, serie_b):
+    """Coeficiente phi para dos variables binarias y N de pares completos.
+
+    El signo depende del orden lexicográfico de las categorías; para reportes
+    sin una codificación 0/1 con sentido definido, interpretar su magnitud.
+    """
+    pares = pd.DataFrame({'a': serie_a, 'b': serie_b}).dropna()
+    n = len(pares)
+    categorias_a = sorted(pares['a'].unique(), key=str)
+    categorias_b = sorted(pares['b'].unique(), key=str)
+    if n < 2 or len(categorias_a) != 2 or len(categorias_b) != 2:
+        return np.nan, n
+
+    tabla = pd.crosstab(
+        pd.Categorical(pares['a'], categories=categorias_a),
+        pd.Categorical(pares['b'], categories=categorias_b),
+        dropna=False
+    ).to_numpy()
+    a, b = tabla[0]
+    c, d = tabla[1]
+    denominador = np.sqrt(
+        tabla[0].sum() * tabla[1].sum()
+        * tabla[:, 0].sum() * tabla[:, 1].sum()
+    )
+    return (float((a * d - b * c) / denominador), n) if denominador else (np.nan, n)
+
+
+def correlacion_punto_biserial(binaria, numerica):
+    """Correlación punto-biserial y N; el signo depende del orden binario."""
+    pares = pd.DataFrame({
+        'binaria': binaria,
+        'numerica': pd.to_numeric(numerica, errors='coerce')
+    }).dropna()
+    n = len(pares)
+    categorias = sorted(pares['binaria'].unique(), key=str)
+    if n < 2 or len(categorias) != 2 or pares['numerica'].nunique() < 2:
+        return np.nan, n
+    codificada = pd.Categorical(
+        pares['binaria'], categories=categorias, ordered=True
+    ).codes
+    valor = np.corrcoef(codificada, pares['numerica'])[0, 1]
+    return (float(valor), n) if np.isfinite(valor) else (np.nan, n)
+
+
+def matriz_phi(df, binarias, min_pares=30):
+    """Matriz de coeficientes phi entre variables categóricas binarias."""
+    columnas = list(binarias)
+    matriz = pd.DataFrame(np.nan, index=columnas, columns=columnas, dtype=float)
+    for i, a in enumerate(columnas):
+        if df[a].nunique(dropna=True) != 2:
+            continue
+        matriz.loc[a, a] = 1.0
+        for b in columnas[i + 1:]:
+            valor, n = coeficiente_phi(df[a], df[b])
+            if n >= min_pares:
+                matriz.loc[a, b] = matriz.loc[b, a] = valor
+    return matriz
+
+
+def matriz_punto_biserial(df, binarias, numericas, min_pares=30):
+    """Filas binarias, columnas numéricas: coeficientes punto-biseriales y N."""
+    filas, columnas = list(binarias), list(numericas)
+    matriz = pd.DataFrame(np.nan, index=filas, columns=columnas, dtype=float)
+    n_pares = pd.DataFrame(0, index=filas, columns=columnas, dtype='int64')
+    for binaria in filas:
+        if df[binaria].nunique(dropna=True) != 2:
+            continue
+        for numerica in columnas:
+            valor, n = correlacion_punto_biserial(df[binaria], df[numerica])
+            n_pares.loc[binaria, numerica] = n
+            if n >= min_pares:
+                matriz.loc[binaria, numerica] = valor
+    return matriz, n_pares
 
 
 def cramers_v(serie_a, serie_b, corregido=True):

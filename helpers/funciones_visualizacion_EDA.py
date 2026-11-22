@@ -574,6 +574,8 @@ def plot_distributions(df, columns=None, n_cols=2, sample_size=1000, figsize=Non
         media = s.mean()
         mediana = s.median()
         moda = s.mode().iloc[0]
+        asimetria = s.skew()
+        curtosis_exceso = s.kurt()
 
         q1, q3 = s.quantile([0.25, 0.75])
         iqr = q3 - q1
@@ -675,6 +677,23 @@ def plot_distributions(df, columns=None, n_cols=2, sample_size=1000, figsize=Non
             edgecolor="white",
             linewidth=0.4,
             alpha=0.85
+        )
+
+        ax_hist.text(
+            0.02,
+            0.98,
+            f"Asimetría (skewness): {asimetria:.2f}\n"
+            f"Curtosis exceso (kurtosis): {curtosis_exceso:.2f}",
+            transform=ax_hist.transAxes,
+            ha="left",
+            va="top",
+            fontsize=9,
+            bbox={
+                "boxstyle": "round,pad=0.3",
+                "facecolor": "white",
+                "edgecolor": "#E5E7EB",
+                "alpha": 0.9
+            }
         )
 
         # Medidas de tendencia central
@@ -781,11 +800,24 @@ def plot_categorical_distributions(
     if not columns:
         raise ValueError("No se especificaron variables categóricas.")
 
+    columnas_variables = [
+        column for column in columns
+        if df[column].dropna().nunique() > 1
+    ]
+    omitidas = [column for column in columns if column not in columnas_variables]
+    if omitidas:
+        print(
+            "Se omiten variables con un único valor observado (100%): "
+            + ", ".join(omitidas)
+        )
+    if not columnas_variables:
+        return []
+
     figures = []
 
-    for start in range(0, len(columns), max_plots_per_figure):
+    for start in range(0, len(columnas_variables), max_plots_per_figure):
 
-        subset = columns[start:start + max_plots_per_figure]
+        subset = columnas_variables[start:start + max_plots_per_figure]
         n_rows = math.ceil(len(subset) / n_cols)
 
         fig, axes = plt.subplots(
@@ -954,26 +986,38 @@ def plot_faltantes_por_grupo(tabla, variable='', grupo='', top_n=20):
 
 
 def plot_matriz_asociaciones(matriz, metodo='spearman', annot=None, figsize=None):
-    """Mapa de calor para matrices de Spearman, V de Cramér, Eta² o faltantes.
+    """Mapa de calor para correlaciones y asociaciones entre variables.
 
-    'spearman' y 'faltantes' usan escala -1..1; 'cramers' y 'eta' usan 0..1.
+    Spearman, Kendall y phi usan escala -1..1; V de Cramér y Eta² usan 0..1.
     """
     if matriz.empty:
         print('La matriz está vacía.')
         return None
     metodo = metodo.lower()
-    if metodo not in {'spearman', 'cramers', 'eta', 'faltantes'}:
-        raise ValueError("metodo debe ser 'spearman', 'cramers', 'eta' o 'faltantes'")
+    metodos_validos = {
+        'spearman', 'kendall', 'cramers', 'eta',
+        'faltantes', 'phi', 'point_biserial'
+    }
+    if metodo not in metodos_validos:
+        raise ValueError(
+            "metodo debe ser 'spearman', 'kendall', 'cramers', 'eta', "
+            "'faltantes', 'phi' o 'point_biserial'"
+        )
     titulos = {'spearman': 'Correlaciones de Spearman',
+               'kendall': 'Correlaciones tau-b de Kendall',
                'cramers': 'Asociación categórica: V de Cramér',
                'eta': 'Asociación categórica-numérica: η²',
-               'faltantes': 'Coincidencia de faltantes: coeficiente phi'}
+               'faltantes': 'Coincidencia de faltantes: coeficiente phi',
+               'phi': 'Correlaciones entre binarias: coeficiente phi',
+               'point_biserial': 'Correlación punto-biserial'}
     n_f, n_c = matriz.shape
     if figsize is None:
         figsize = (max(7, n_c * .78 + 2), max(5, n_f * .40 + 2))
     if annot is None:
         annot = n_f <= 14 and n_c <= 14
-    signed = metodo in {'spearman', 'faltantes'}
+    signed = metodo in {
+        'spearman', 'kendall', 'faltantes', 'phi', 'point_biserial'
+    }
     mask = matriz.isna().to_numpy()
     if n_f == n_c and list(matriz.index) == list(matriz.columns):
         mask = mask | np.triu(np.ones_like(mask, dtype=bool), k=1)
