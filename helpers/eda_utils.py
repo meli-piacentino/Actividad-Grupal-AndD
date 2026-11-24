@@ -6,6 +6,18 @@ import pandas as pd
 import csv
 from scipy.stats import chi2_contingency
 
+
+# Códigos del diccionario dataset/IDS_mapping.csv que representan dato desconocido.
+CODIGOS_ADMIN_SIN_DATO = {
+    'admission_type_id': (5, 6, 8),
+    'admission_source_id': (9, 15, 17, 20, 21),
+    'discharge_disposition_id': (18, 25, 26),
+}
+VALORES_FALTANTES_CODIFICADOS = {
+    **{columna: tuple(map(str, codigos)) for columna, codigos in CODIGOS_ADMIN_SIN_DATO.items()},
+    'gender': ('Unknown/Invalid',),
+}
+
 def decode_categorical_values(df: pd.DataFrame) -> pd.DataFrame:
     """
     Decodifica los valores categóricos almacenados como bytes
@@ -179,11 +191,30 @@ def limpiar_faltantes_eda(df, columnas=None):
     datos = df.copy()
     columnas = list(datos.columns) if columnas is None else list(columnas)
     for col in columnas:
-        if pd.api.types.is_object_dtype(datos[col]) or isinstance(datos[col].dtype, pd.StringDtype):
+        dtype = datos[col].dtype
+        if pd.api.types.is_object_dtype(dtype) or isinstance(
+            dtype, (pd.StringDtype, pd.CategoricalDtype)
+        ):
             texto = datos[col].astype('string').str.strip()
-            es_faltante = texto.isin(['?', '']).fillna(False)
+            es_faltante = texto.isin(['?', ''])
             datos.loc[es_faltante, col] = pd.NA
     return datos
+
+
+def texto_para_faltantes(valores):
+    """Unifica códigos administrativos enteros y textos para compararlos con las reglas."""
+    if valores.name in CODIGOS_ADMIN_SIN_DATO:
+        valores = pd.to_numeric(valores, errors='coerce').astype('Int64')
+    return valores.astype('string').str.strip()
+
+
+def detectar_faltantes_codificados(df):
+    """Devuelve una máscara por variable con marcadores del diccionario."""
+    return pd.DataFrame({
+        columna: texto_para_faltantes(df[columna]).isin(marcadores)
+        for columna, marcadores in VALORES_FALTANTES_CODIFICADOS.items()
+        if columna in df.columns
+    }, index=df.index)
 
 
 def resumen_faltantes(df, columnas=None):
