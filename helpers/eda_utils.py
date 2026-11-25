@@ -462,3 +462,34 @@ def asociaciones_con_objetivo(df, numericas, categoricas, objetivo='readmitted',
     return (pd.DataFrame(filas, columns=['Variable', 'Tipo', 'Medida', 'Asociación', 'N'])
               .sort_values(['Medida', 'Asociación'], ascending=[True, False])
               .reset_index(drop=True))
+
+
+def frequency_table(df, variable, decimals=3, dropna=True):
+    """
+    Genera una tabla de frecuencias absolutas y relativas
+    para una variable del dataset.
+
+    Parameters
+    ----------
+    df : pd.DataFrame
+        DataFrame que contiene la variable.
+    variable : str
+        Nombre de la variable a analizar.
+
+    Returns
+    -------
+    pd.DataFrame
+        Tabla de frecuencias absolutas y relativas (%),
+        ordenada por los valores de la variable.
+    """
+    frequencies = pd.DataFrame({
+        'Frecuencia absoluta': df[variable].value_counts(
+            dropna=dropna
+        ),
+        'Frecuencia relativa (%)': df[variable].value_counts(
+            normalize=True,
+            dropna=dropna
+        ) * 100
+    }).sort_index()
+
+    return frequencies.round(decimals)
