@@ -330,9 +330,12 @@ def plot_categorical_bar_distribution(
     # Obtener los datos y excluir valores faltantes
     values = df[column].dropna()
 
-    # Obtener frecuencias absolutas
+    # Determinar el orden de las categorías
     if order is None:
-        order = values.value_counts().index.tolist()
+        if isinstance(values.dtype, pd.CategoricalDtype) and values.dtype.ordered:
+            order = values.cat.categories.tolist()
+        else:
+            order = values.value_counts().index.tolist()
 
     counts = values.value_counts().reindex(order, fill_value=0)
 
@@ -560,7 +563,8 @@ def plot_distributions(df, columns=None, n_cols=2, sample_size=1000, figsize=Non
         ax_hist = fig.add_subplot(inner[1])
         ax_box = fig.add_subplot(inner[0], sharex=ax_hist)
 
-        s = df[variable].dropna()
+        # Obtener los valores válidos y garantizar compatibilidad con NumPy
+        s = df[variable].dropna().astype("float64")
 
         if s.empty:
             ax_box.set_visible(False)
@@ -775,6 +779,8 @@ def plot_distributions(df, columns=None, n_cols=2, sample_size=1000, figsize=Non
         y=0.985
     )
 
+
+
 def plot_categorical_distributions(
     df,
     columns,
@@ -834,32 +840,49 @@ def plot_categorical_distributions(
 
             ax = axes[i]
 
+            # Identificar si la variable es ordinal
+            is_ordinal = (
+                isinstance(df[column].dtype, pd.CategoricalDtype) and df[column].cat.ordered)
+
+            # Conservar el orden original de las categorías ordinales
+            if is_ordinal:
+                category_order = df[column].cat.categories.tolist()
+
+            # Preparar los valores
             values = (
                 df[column]
                 .astype("string")
                 .str.strip()
                 .replace({"?": pd.NA, "": pd.NA})
                 .fillna("Sin datos")
-            )
+                )
 
             counts = values.value_counts()
             n_unique = counts.size
 
-            # Separar faltantes para que no queden ocultos
+            # Separar valores faltantes
             missing = counts.get("Sin datos", 0)
             counts = counts.drop("Sin datos", errors="ignore")
+            if is_ordinal:
+                # Respetar el orden natural de las categorías
+                top = counts.reindex(category_order, fill_value=0)
+            else:
+                # Seleccionar las categorías más frecuentes
+                top = counts.head(top_n).copy()
             
-            top = counts.head(top_n).copy()
-
             if len(counts) > top_n:
                 top.loc["Otros"] = counts.iloc[top_n:].sum()
 
+            # Incorporar los valores faltantes
             if missing > 0:
                 top.loc["Sin datos"] = missing
 
-            percentages = (top / len(values) * 100).sort_values(
-                ascending=False
-            )
+            # Calcular frecuencias relativas
+            percentages = top / len(values) * 100
+
+            # Ordenar por frecuencia únicamente las variables nominales
+            if not is_ordinal:
+                percentages = percentages.sort_values(ascending=False)
 
             colors = [
                 COLOR_MISSING if cat == "Sin datos"

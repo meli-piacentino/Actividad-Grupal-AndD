@@ -60,20 +60,25 @@ def replace_missing_values(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
-def set_variable_types(df: pd.DataFrame, numeric_columns, ordinal_categories, nominal_categories) -> pd.DataFrame:
+def set_variable_types(
+    df: pd.DataFrame,
+    numeric_columns,
+    ordinal_categories,
+    nominal_categories
+) -> pd.DataFrame:
     """
     Ajusta los tipos de datos del DataFrame según la naturaleza
     de las variables del dataset.
 
-    Las variables numéricas se mantienen como float64,
-    las categóricas nominales se convierten a category
-    y las categóricas ordinales a category con orden definido.
+    Las variables numéricas discretas se convierten a Int64,
+    las categóricas nominales a category y las categóricas
+    ordinales a category con orden definido.
     """
 
     df = df.copy()
 
-    # Ajustar variables numéricas
-    df[numeric_columns] = df[numeric_columns].astype("float64")
+    # Ajustar variables numéricas discretas
+    df[numeric_columns] = df[numeric_columns].astype("Int64")
 
     # Ajustar variables categóricas nominales
     df[nominal_categories] = df[nominal_categories].astype("category")
@@ -82,7 +87,9 @@ def set_variable_types(df: pd.DataFrame, numeric_columns, ordinal_categories, no
     for column, categories in ordinal_categories.items():
 
         # Verificar que no existan categorías inesperadas
-        unexpected_values = set(df[column].dropna().unique()) - set(categories)
+        unexpected_values = (
+            set(df[column].dropna().unique()) - set(categories)
+        )
 
         if unexpected_values:
             raise ValueError(
@@ -493,3 +500,67 @@ def frequency_table(df, variable, decimals=3, dropna=True):
     }).sort_index()
 
     return frequencies.round(decimals)
+
+
+
+def check_category_coverage(
+    df: pd.DataFrame,
+    columns: list,
+    expected_categories: dict
+) -> pd.DataFrame:
+    """
+    Compara las categorías esperadas con las categorías
+    efectivamente observadas para cada variable.
+
+    Los valores faltantes no se consideran categorías.
+    """
+
+    results = []
+
+    for variable in columns:
+
+        # Categorías efectivamente observadas
+        observed = set(df[variable].dropna().unique())
+
+        # Categorías esperadas
+        expected = expected_categories.get(variable)
+
+        # Caso en el que no se dispone de categorías esperadas
+        if expected is None:
+            results.append({
+                'Variable': variable,
+                'Categorías esperadas': None,
+                'Categorías observadas': len(observed),
+                'Categorías ausentes': None,
+                'Categorías inesperadas': None,
+                'Cobertura (%)': None
+            })
+            continue
+
+        expected = set(expected)
+
+        # Categorías esperadas que no aparecen en el dataset
+        absent = expected - observed
+
+        # Categorías observadas que no estaban contempladas
+        unexpected = observed - expected
+
+        # Porcentaje de categorías esperadas representadas
+        coverage = (
+            len(expected & observed) / len(expected) * 100
+            if expected else None
+        )
+
+        results.append({
+            'Variable': variable,
+            'Categorías esperadas': len(expected),
+            'Categorías observadas': len(observed),
+            'Categorías ausentes': sorted(absent, key=str),
+            'Categorías inesperadas': sorted(unexpected, key=str),
+            'Cobertura (%)': (
+                round(coverage, 2)
+                if coverage is not None else None
+            )
+        })
+
+    return pd.DataFrame(results)
