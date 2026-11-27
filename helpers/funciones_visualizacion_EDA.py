@@ -4,6 +4,7 @@ import seaborn as sns
 import numpy as np
 import pandas as pd
 import math
+from IPython.display import display, Markdown
 
 # Colores para visualizaciones
 COLOR = "#8075C9"
@@ -986,7 +987,7 @@ def plot_resumen_faltantes(resumen, top_n=20, solo_faltantes=True):
     return fig
 
 
-def plot_faltantes_por_grupo(tabla, variable='', grupo='', top_n=20):
+def plot_faltantes_por_grupo_bis(tabla, variable='', grupo='', top_n=20):
     """Muestra cómo cambia la tasa de faltantes según un grupo observado."""
     datos = tabla.nlargest(top_n, 'Faltantes (%)').sort_values('Faltantes (%)')
     if datos.empty:
@@ -1005,6 +1006,53 @@ def plot_faltantes_por_grupo(tabla, variable='', grupo='', top_n=20):
     ax.set_axisbelow(True)
     sns.despine(ax=ax, left=True)
     fig.tight_layout()
+    return fig
+
+
+from IPython.display import display, Markdown
+
+def plot_faltantes_por_grupo(tabla, variable='', grupo='', top_n=20):
+    """Muestra la tabla y el gráfico de faltantes según un grupo observado."""
+
+    # Título general
+    display(Markdown(f"### Ausencia de `{variable}` según `{grupo}`"))
+
+    # Selección de los grupos
+    datos = tabla.nlargest(top_n, 'Faltantes (%)')
+
+    if datos.empty:
+        print('No hay grupos que cumplan el mínimo de registros.')
+        return None
+
+    # Mostrar tabla
+    display(datos.reset_index(drop=True))
+
+    # Ordenar los datos para el gráfico
+    datos = datos.sort_values('Faltantes (%)')
+
+    # Generar gráfico
+    fig, ax = plt.subplots(figsize=(10, max(3, 0.42 * len(datos))))
+
+    ax.barh(datos['Grupo'], datos['Faltantes (%)'], color=COLOR)
+
+    for y, (_, row) in enumerate(datos.iterrows()):
+        ax.text(
+            min(row['Faltantes (%)'] + 1, 100), y,
+            f"{row['Faltantes (%)']:.1f}% (n={int(row['Registros']):,})",
+            va='center', fontsize=9
+        )
+
+    ax.set_xlim(0, 120)
+    ax.set_xlabel('Faltantes (%)')
+    ax.set_title(f"Ausencia de {variable} según {grupo}")
+    ax.grid(axis='x', alpha=.2)
+    ax.set_axisbelow(True)
+
+    sns.despine(ax=ax, left=True)
+
+    fig.tight_layout()
+    plt.show()
+
     return fig
 
 
