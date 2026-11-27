@@ -24,6 +24,29 @@ FAMILIAS_ICD9 = (
     ("Neoplasias", 140, 239, ()),
 )
 
+CAPITULOS_ICD9 = (
+    ("Enfermedades infecciosas y parasitarias", 1, 139),
+    ("Neoplasias", 140, 239),
+    ("Endocrino, nutricional, metabólico e inmunitario", 240, 248),
+    ("Diabetes mellitus secundaria", 249, 249),
+    ("Diabetes mellitus", 250, 250),
+    ("Endocrino, nutricional, metabólico e inmunitario", 251, 279),
+    ("Sangre y órganos hematopoyéticos", 280, 289),
+    ("Trastornos mentales", 290, 319),
+    ("Sistema nervioso y órganos de los sentidos", 320, 389),
+    ("Circulatorio", 390, 459),
+    ("Respiratorio", 460, 519),
+    ("Digestivo", 520, 579),
+    ("Genitourinario", 580, 629),
+    ("Complicaciones del embarazo, parto y puerperio", 630, 679),
+    ("Piel y tejido subcutáneo", 680, 709),
+    ("Musculoesquelético y tejido conectivo", 710, 739),
+    ("Anomalías congénitas", 740, 759),
+    ("Afecciones perinatales", 760, 779),
+    ("Síntomas, signos y afecciones mal definidas", 780, 799),
+    ("Lesiones e intoxicaciones", 800, 999),
+)
+
 
 def normalizar_codigos_diagnostico(codigos):
     texto = codigos.astype("string").str.strip().str.upper()
@@ -39,6 +62,56 @@ def agrupar_familias_icd9(codigos, *, etiqueta_faltante=SIN_DIAGNOSTICO):
         coincide = raiz.between(inicio, fin) | raiz.isin(extras)
         familias.loc[coincide.fillna(False)] = familia
     return familias.mask(texto.isna(), etiqueta_faltante)
+
+
+def agrupar_capitulos_icd9(codigos, *, etiqueta_faltante=SIN_DIAGNOSTICO):
+    """
+    Clasifica los códigos según los capítulos de ICD-9-CM,
+    distinguiendo los códigos 249 y 250 como categorías
+    independientes.
+    """
+    texto = normalizar_codigos_diagnostico(codigos)
+
+    raiz = (
+        texto
+        .str.extract(r"^([0-9]{1,3})(?:\.[0-9]+)?$", expand=False)
+        .astype("Int64")
+    )
+
+    capitulos = pd.Series(
+        "Sin clasificar",
+        index=codigos.index,
+        dtype="string"
+    )
+
+    # Clasificación de códigos numéricos
+    for capitulo, inicio, fin in CAPITULOS_ICD9:
+        coincide = raiz.between(inicio, fin)
+        capitulos.loc[coincide.fillna(False)] = capitulo
+
+    # Códigos suplementarios V
+    codigos_v = (
+        texto
+        .str.extract(r"^V([0-9]{2})(?:\.[0-9]+)?$", expand=False)
+        .astype("Int64")
+    )
+
+    capitulos.loc[codigos_v.between(1, 91).fillna(False)] = (
+        "Factores que influyen en el estado de salud"
+    )
+
+    # Códigos suplementarios E
+    codigos_e = (
+        texto
+        .str.extract(r"^E([0-9]{3})(?:\.[0-9]+)?$", expand=False)
+        .astype("Int64")
+    )
+
+    capitulos.loc[codigos_e.between(0, 999).fillna(False)] = (
+        "Causas externas de lesiones e intoxicaciones"
+    )
+
+    return capitulos.mask(texto.isna(), etiqueta_faltante)
 
 
 def agrupar_codigos_por_coocurrencia(diagnosticos, *, min_encuentros=30, candidatos_k=(3, 5, 7, 9, 12)):
