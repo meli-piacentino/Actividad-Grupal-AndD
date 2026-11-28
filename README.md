@@ -36,20 +36,10 @@ La variable de interés es la readmisión hospitalaria, que contempla tres categ
 
 ## Estructura del repositorio
 
-```text
-Actividad-Grupal-AndD/
-│
-├── data/
-│   ├── diabetic_data.csv
-│   └── IDs_mapping.csv
-│
-├── notebooks/
-│   └── exploracion_inicial.ipynb
-│
-├── README.md
-├── requirements.txt
-└── .gitignore
-```
+- [Notebook 1](notebooks/1_variables_analisis.ipynb). Revisar cuántas hospitalizaciones aporta cada paciente, cargar la partición de referencia y explorar las variables de train.
+- [Codificación](notebooks/5_codificacion_discretas.ipynb). Consultar las reglas de las variables discretas.
+- [Preprocesamiento](notebooks/6_preprocesamiento_train_test.ipynb). Consultar las imputaciones, las variables seleccionadas y los datasets preparados con y sin PCA.
+- [Dataset](dataset). Consultar el CSV original, su diccionario administrativo y la asignación de pacientes reservados para test.
 
 ## Tecnologías y herramientas
 
