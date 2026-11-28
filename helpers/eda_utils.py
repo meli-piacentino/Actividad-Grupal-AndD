@@ -189,6 +189,27 @@ def resumen_distribuciones(df, variables):
 
     return resumen.round(3)
 
+
+def resumen_valores_extremos(df, variables):
+    """Describe colas y cercas de Tukey a partir de los valores finitos observados."""
+    filas = []
+    for variable in variables:
+        valores = pd.to_numeric(df[variable], errors="coerce")
+        valores = valores.loc[np.isfinite(valores)].dropna()
+        q1, q3, p99 = valores.quantile([0.25, 0.75, 0.99])
+        icr = q3 - q1
+        inferior, superior = q1 - 1.5 * icr, q3 + 1.5 * icr
+        fuera = valores.lt(inferior) | valores.gt(superior)
+        filas.append({
+            "Variable": variable, "Mínimo": valores.min(), "Q1": q1, "Q3": q3,
+            "ICR": icr, "P99": p99, "Máximo": valores.max(),
+            "Ceros (%)": 100 * valores.eq(0).mean(),
+            "Cerca inferior": inferior, "Cerca superior": superior,
+            "Fuera de cercas": int(fuera.sum()), "Fuera de cercas (%)": 100 * fuera.mean(),
+        })
+    return pd.DataFrame(filas).set_index("Variable")
+
+
 def limpiar_faltantes_eda(df, columnas=None):
     """Devuelve una copia convirtiendo '?' y cadenas vacías en NA.
 
@@ -379,20 +400,27 @@ def cramers_v(serie_a, serie_b, corregido=True):
     if n < 2:
         return np.nan, n
     tabla = pd.crosstab(pares['a'], pares['b'])
-    r, k = tabla.shape
-    if r < 2 or k < 2:
+    if min(tabla.shape) < 2:
         return np.nan, n
     try:
         chi2 = chi2_contingency(tabla, correction=False)[0]
     except ValueError:
         return np.nan, n
+    return cramers_v_desde_chi2(chi2, n, tabla.shape, corregido=corregido), n
+
+
+def cramers_v_desde_chi2(chi2, n, forma, *, corregido=True):
+    """Calcula V de Cramér a partir de un contraste de Pearson ya calculado."""
+    r, k = forma
+    if n < 2 or min(r, k) < 2:
+        return np.nan
     phi2 = chi2 / n
     if corregido:
         phi2 = max(0.0, phi2 - (k - 1) * (r - 1) / (n - 1))
         r = r - (r - 1)**2 / (n - 1)
         k = k - (k - 1)**2 / (n - 1)
     denom = min(k - 1, r - 1)
-    return (float(np.sqrt(phi2 / denom)), n) if denom > 0 else (np.nan, n)
+    return float(np.sqrt(phi2 / denom)) if denom > 0 else np.nan
 
 
 def matriz_cramers_v(df, categoricas, max_categorias=30, min_pares=30):

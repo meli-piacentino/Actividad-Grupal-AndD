@@ -6,10 +6,14 @@ import pandas as pd
 import math
 from IPython.display import display, Markdown
 
-# Colores para visualizaciones
-COLOR = "#8075C9"
-COLOR_OTROS = "#B8B8C8"
-COLOR_MISSING = "#E88D67"
+from .estilo_graficos import (
+    AZUL, AZUL_CLARO, COLORES_READMISION, CORAL, CUADRICULA, GRIS, GRIS_CLARO,
+    MAPA_CORRELACION, MAPA_MAGNITUD, PALETA, TINTA, TURQUESA, VIOLETA,
+)
+
+COLOR = AZUL
+COLOR_OTROS = GRIS_CLARO
+COLOR_MISSING = CORAL
 
 # FUNCIONES PARA VARIABLES NUMERICAS
 # Función para graficar
@@ -21,21 +25,21 @@ def plot_histograma(data, column, figsize=(6, 3), bins=15, kde=True, mvd=True, s
     std = (data[column]).std()
     plt.figure(figsize=figsize)
     plt.grid(axis='y')
-    sns.histplot(data[column], bins=bins, kde=kde)
+    sns.histplot(data[column], bins=bins, kde=kde, color=COLOR)
     if snk:
-        plt.figtext(0.7, 0.8, f'Asimetría: {skewness:.2f}', fontsize=10, color='blue')
-        plt.figtext(0.715, 0.73, f'Curtosis: {kurtosis:.2f}', fontsize=10, color='blue')
-        plt.axvline(media, color='red', linestyle='--', label='Media')
+        plt.figtext(0.7, 0.8, f'Asimetría: {skewness:.2f}', fontsize=10, color=TINTA)
+        plt.figtext(0.715, 0.73, f'Curtosis: {kurtosis:.2f}', fontsize=10, color=TINTA)
+        plt.axvline(media, color=CORAL, linestyle='--', label='Media')
  
 
     # Sombreado
     if mvd and shade:
-        plt.axvspan(media - std, media + std, alpha=0.1, color='orange', label='±1 Std')
-        plt.axvline(media + std, color='orange', linestyle=':', label='+1 Std')
-        plt.axvline(media - std, color='orange', linestyle=':', label='-1 Std')
-        plt.figtext(0.15, 0.80, f'Media: {media:.2f}', fontsize=10, color='red')
-        plt.figtext(0.15, 0.73, f'Var:   {var:.2f}',   fontsize=10, color='red')
-        plt.figtext(0.15, 0.66, f'Std:   {std:.2f}',   fontsize=10, color='orange')
+        plt.axvspan(media - std, media + std, alpha=0.16, color=AZUL_CLARO, label='±1 Std')
+        plt.axvline(media + std, color=GRIS, linestyle=':', label='+1 Std')
+        plt.axvline(media - std, color=GRIS, linestyle=':', label='-1 Std')
+        plt.figtext(0.15, 0.80, f'Media: {media:.2f}', fontsize=10, color=TINTA)
+        plt.figtext(0.15, 0.73, f'Var:   {var:.2f}',   fontsize=10, color=TINTA)
+        plt.figtext(0.15, 0.66, f'Std:   {std:.2f}',   fontsize=10, color=TINTA)
 
     
 
@@ -96,7 +100,7 @@ def plot_distribution(
         "kde": kde,
         "stat": type_stat,
         "ax": ax,
-        "color": "salmon",
+        "color": COLOR,
         "alpha": 0.7
     }
 
@@ -111,21 +115,21 @@ def plot_distribution(
     if show_mode and not values.empty:
         mode = values.mode().iloc[0]
         ax.axvline(
-            mode, color="yellow", linestyle="--", linewidth=2,
+            mode, color=TURQUESA, linestyle="-.", linewidth=2,
             label=f"Moda: {mode:.2f}"
         )
 
     if show_mean and not values.empty:
         mean = values.mean()
         ax.axvline(
-            mean, color="red", linestyle="--", linewidth=2,
+            mean, color=CORAL, linestyle="--", linewidth=2,
             label=f"Media: {mean:.2f}"
         )
 
     if show_median and not values.empty:
         median = values.median()
         ax.axvline(
-            median, color="green", linestyle="--", linewidth=2,
+            median, color=VIOLETA, linestyle="-", linewidth=2,
             label=f"Mediana: {median:.2f}"
         )
 
@@ -136,11 +140,11 @@ def plot_distribution(
         std = values.std()
 
         ax.axvline(
-            mean - std, color="blue", linestyle=":", linewidth=2,
+            mean - std, color=GRIS, linestyle=":", linewidth=2,
             label=f"Media - 1 std: {mean - std:.2f}"
         )
         ax.axvline(
-            mean + std, color="blue", linestyle=":", linewidth=2,
+            mean + std, color=GRIS, linestyle=":", linewidth=2,
             label=f"Media + 1 std: {mean + std:.2f}"
         )
 
@@ -174,7 +178,7 @@ def plot_boxplot(
     title=None,
     xlabel=None,
     ylabel=None,
-    color="lightblue",
+    color=AZUL_CLARO,
     ax=None
 ):
     """
@@ -236,11 +240,11 @@ def plot_boxplot(
     if show_details:
 
         reference_lines = [
-            (Q1, "blue", "Q1"),
-            (Q2, "red", "Mediana"),
-            (Q3, "green", "Q3"),
-            (lower_limit, "purple", "Límite inferior"),
-            (upper_limit, "brown", "Límite superior")
+            (Q1, AZUL, "Q1"),
+            (Q2, VIOLETA, "Mediana"),
+            (Q3, TURQUESA, "Q3"),
+            (lower_limit, GRIS, "Límite inferior"),
+            (upper_limit, CORAL, "Límite superior"),
         ]
 
         for value, line_color, label in reference_lines:
@@ -296,7 +300,7 @@ def plot_categorical_bar_distribution(
     show_values=True,
     show_percentages=False,
     order=None,
-    palette="pastel",
+    palette=None,
     title=None,
     xlabel=None,
     ylabel=None,
@@ -361,7 +365,10 @@ def plot_categorical_bar_distribution(
     if show_figure:
         fig, ax = plt.subplots(figsize=(8, 5))
 
-    # Generar gráfico de barras
+    if palette is None:
+        colores = COLORES_READMISION if column == "readmitted" else {}
+        palette = {categoria: colores.get(categoria, COLOR) for categoria in counts.index}
+
     sns.barplot(
         x=counts.index,
         y=plot_values.values,
@@ -411,7 +418,7 @@ def plot_categorical_pie(
     column,
     show_values=False,
     show_percentages=True,
-    palette="pastel",
+    palette=None,
     startangle=90,
     title=None,
     order=None,
@@ -444,7 +451,10 @@ def plot_categorical_pie(
     counts = values.value_counts().reindex(order, fill_value=0)
     counts = counts[counts > 0]
 
-    colors = sns.color_palette(palette, n_colors=len(counts))
+    if palette is None and column == "readmitted":
+        colors = [COLORES_READMISION.get(categoria, GRIS) for categoria in counts.index]
+    else:
+        colors = sns.color_palette(PALETA if palette is None else palette, n_colors=len(counts))
 
     def format_label(pct):
         label = []
@@ -512,8 +522,6 @@ def plot_distributions(df, columns=None, n_cols=2, sample_size=1000, figsize=Non
     fig : matplotlib.figure.Figure
     """
 
-    sns.set_theme(style="whitegrid", context="notebook")
-
     if columns is None:
         columns = df.select_dtypes(include="number").columns.tolist()
 
@@ -522,13 +530,13 @@ def plot_distributions(df, columns=None, n_cols=2, sample_size=1000, figsize=Non
 
     # Paleta
     colors = {
-        "box": "#A5A0D1",
-        "hist": "#8196C9",
-        "normal": "#7BADE2",
-        "outlier": "#D94683",
-        "media": "#2563EB",
-        "mediana": "#F59E0B",
-        "moda": "#10B981"
+        "box": AZUL_CLARO,
+        "hist": AZUL,
+        "normal": AZUL_CLARO,
+        "outlier": CORAL,
+        "media": CORAL,
+        "mediana": VIOLETA,
+        "moda": TURQUESA,
     }
 
     n_rows = math.ceil(len(columns) / n_cols)
@@ -736,7 +744,7 @@ def plot_distributions(df, columns=None, n_cols=2, sample_size=1000, figsize=Non
             fontsize=9,
             frameon=True,
             facecolor="white",
-            edgecolor="#E5E7EB",
+            edgecolor=CUADRICULA,
             framealpha=0.95
         )
 
@@ -799,10 +807,6 @@ def plot_categorical_distributions(
     - Agrupa categorías poco frecuentes en 'Otros'.
     - Identifica valores faltantes, incluyendo '?'.
     """
-
-    COLOR_BARRA = "#8075C9"
-    COLOR_OTROS = "#B8B8C8"
-    COLOR_MISSING = "#E88D67"
 
     if not columns:
         raise ValueError("No se especificaron variables categóricas.")
@@ -888,7 +892,7 @@ def plot_categorical_distributions(
             colors = [
                 COLOR_MISSING if cat == "Sin datos"
                 else COLOR_OTROS if cat == "Otros"
-                else COLOR_BARRA
+                else COLOR
                 for cat in percentages.index
             ]
 
@@ -902,7 +906,7 @@ def plot_categorical_distributions(
             ax.invert_yaxis()
 
             # Etiquetas de porcentaje
-            for bar, pct in zip(bars, percentages.values):
+            for bar, (cat, pct) in zip(bars, percentages.items()):
 
                 inside = pct >= 85
 
@@ -913,7 +917,7 @@ def plot_categorical_distributions(
                     va="center",
                     ha="right" if inside else "left",
                     fontsize=9,
-                    color="white" if inside else "#374151"
+                    color="white" if inside and cat != "Otros" else TINTA
                 )
 
             ax.set_title(
@@ -966,14 +970,12 @@ def plot_resumen_faltantes(resumen, top_n=20, solo_faltantes=True):
     if datos.empty:
         print('No hay variables con faltantes en la selección.')
         return None
-    COLOR = "#8075C9"
-
     fig, ax = plt.subplots(figsize=(10, max(3, len(datos) * 0.38)))
 
     ax.barh(
         datos["Variable"],
         datos["Faltantes (%)"],
-        color=COLOR
+        color=COLOR_MISSING
     )
     for y, pct in enumerate(datos['Faltantes (%)']):
         ax.text(min(pct + 1, 100), y, f'{pct:.1f}%', va='center', fontsize=9)
@@ -1095,7 +1097,7 @@ def plot_matriz_asociaciones(matriz, metodo='spearman', annot=None, figsize=None
     fig, ax = plt.subplots(figsize=figsize)
     sns.heatmap(
     matriz, mask=mask, ax=ax,
-    cmap='coolwarm' if signed else 'Purples',
+    cmap=MAPA_CORRELACION if signed else MAPA_MAGNITUD,
     vmin=-vmax if signed else 0,
     vmax=vmax,
     center=0 if signed else None,
@@ -1148,7 +1150,8 @@ def plot_categorica_vs_objetivo(df, variable, objetivo='readmitted', top_n=12, m
     tabla = 100 * pd.crosstab(datos[variable], datos[objetivo], normalize='index')
     tabla = tabla.reindex(categorias)
     fig, ax = plt.subplots(figsize=(11, max(4, .44 * len(tabla))))
-    tabla.plot(kind='barh', stacked=True, ax=ax, width=.75)
+    colores = [COLORES_READMISION.get(c, PALETA[i % len(PALETA)]) for i, c in enumerate(tabla)]
+    tabla.plot(kind='barh', stacked=True, ax=ax, width=.75, color=colores)
     ax.invert_yaxis()
     ax.set_xlim(0, 100)
     ax.set_xlabel('Distribución de readmisión dentro de cada categoría (%)')
