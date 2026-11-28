@@ -1056,7 +1056,7 @@ def plot_faltantes_por_grupo(tabla, variable='', grupo='', top_n=20):
     return fig
 
 
-def plot_matriz_asociaciones(matriz, metodo='spearman', annot=None, figsize=None):
+def plot_matriz_asociaciones(matriz, metodo='spearman', annot=None, figsize=None, vmax=1):
     """Mapa de calor para correlaciones y asociaciones entre variables.
 
     Spearman, Kendall y phi usan escala -1..1; V de Cramér y Eta² usan 0..1.
@@ -1093,10 +1093,14 @@ def plot_matriz_asociaciones(matriz, metodo='spearman', annot=None, figsize=None
     if n_f == n_c and list(matriz.index) == list(matriz.columns):
         mask = mask | np.triu(np.ones_like(mask, dtype=bool), k=1)
     fig, ax = plt.subplots(figsize=figsize)
-    sns.heatmap(matriz, mask=mask, ax=ax, cmap='coolwarm' if signed else 'Purples',
-                vmin=-1 if signed else 0, vmax=1, center=0 if signed else None,
-                annot=annot, fmt='.2f', linewidths=.3,
-                cbar_kws={'label': 'Correlación' if signed else 'Asociación'})
+    sns.heatmap(
+    matriz, mask=mask, ax=ax,
+    cmap='coolwarm' if signed else 'Purples',
+    vmin=-vmax if signed else 0,
+    vmax=vmax,
+    center=0 if signed else None,
+    annot=annot, fmt='.2f', linewidths=.3,
+    cbar_kws={'label': 'Correlación' if signed else 'Asociación'})
     ax.set_title(titulos[metodo], fontsize=14, fontweight='bold')
     ax.tick_params(axis='x', labelrotation=50, labelsize=9)
     ax.tick_params(axis='y', labelsize=9)
