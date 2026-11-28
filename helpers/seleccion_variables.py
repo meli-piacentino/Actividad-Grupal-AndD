@@ -24,7 +24,9 @@ def _rangos_ordinales(datos, reglas):
     }
     ordenes.update(ORDEN_RESULTADOS)
     return pd.DataFrame({
-        columna: datos[columna].map({nivel: rango for rango, nivel in enumerate(orden)})
+        # Los resultados de laboratorio ya llegan como rango numérico desde la preparación.
+        columna: datos[columna].astype(float) if pd.api.types.is_numeric_dtype(datos[columna])
+        else datos[columna].map({nivel: rango for rango, nivel in enumerate(orden)})
         for columna, orden in ordenes.items()
         if columna in datos
     }, index=datos.index)

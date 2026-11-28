@@ -6,9 +6,9 @@ Proyecto académico desarrollado en el marco de la materia **Análisis de Datos*
 
 El trabajo se basa en el análisis de registros clínicos de pacientes diagnosticados con diabetes hospitalizados en 130 hospitales y redes de atención de Estados Unidos entre 1999 y 2008.
 
-El dataset contiene 101.766 registros y 47 variables que incluyen información demográfica, antecedentes clínicos, resultados de laboratorio, tratamientos farmacológicos y características de las hospitalizaciones.
+El dataset contiene 101.766 registros y 50 columnas (47 variables, dos identificadores y la variable objetivo) que incluyen información demográfica, antecedentes clínicos, resultados de laboratorio, tratamientos farmacológicos y características de las hospitalizaciones.
 
-El objetivo del proyecto es realizar un análisis exploratorio de los datos (EDA), identificar patrones y distribuciones, evaluar la calidad de la información y aplicar técnicas de visualización.
+El objetivo del proyecto es analizar los datos, preparar la información y construir matrices de entrenamiento y prueba para predecir la readmisión hospitalaria antes de los 30 días. El análisis exploratorio, la selección de variables, la codificación y el remuestreo se ajustan solo con train, sobre una partición por paciente.
 
 ## Dataset
 
@@ -23,7 +23,7 @@ El objetivo del proyecto es realizar un análisis exploratorio de los datos (EDA
 | Característica | Descripción |
 |---|---|
 | Cantidad de registros | 101.766 |
-| Cantidad de variables | 47 |
+| Cantidad de columnas | 50 (47 variables, 2 identificadores y la variable objetivo) |
 | Período | 1999–2008 |
 | Instituciones | 130 hospitales y redes de atención |
 | Dominio | Salud / Medicina |
@@ -36,10 +36,21 @@ La variable de interés es la readmisión hospitalaria, que contempla tres categ
 
 ## Estructura del repositorio
 
-- [Notebook 1](notebooks/1_variables_analisis.ipynb). Revisar cuántas hospitalizaciones aporta cada paciente, cargar la partición de referencia y explorar las variables de train.
-- [Codificación](notebooks/5_codificacion_discretas.ipynb). Consultar las reglas de las variables discretas.
-- [Preprocesamiento](notebooks/6_preprocesamiento_train_test.ipynb). Consultar las imputaciones, las variables seleccionadas y los datasets preparados con y sin PCA.
-- [Dataset](dataset). Consultar el CSV original, su diccionario administrativo y la asignación de pacientes reservados para test.
+Los notebooks se leen en orden. El primero reserva el 20 % de los pacientes para test y todos los análisis posteriores usan solo train.
+
+1. [Variables y partición](notebooks/1_variables_analisis.ipynb). Partición por paciente, diccionario, tipos, distribuciones y propuestas de representación.
+2. [Correlaciones y asociaciones](notebooks/2_variables_correlaciones.ipynb). Asociaciones entre variables y con la readmisión.
+3. [Faltantes y extremos](notebooks/3_datos_faltantes_outliers.ipynb). Mecanismos de ausencia, pruebas de laboratorio no solicitadas y valores extremos.
+4. [Variables derivadas y decisiones por variable](notebooks/4_nuevas_features_y_agrupamiento.ipynb). Faltantes, familias de diagnósticos, medicación, conteos de utilización, alta e ingreso.
+5. [Codificación de discretas](notebooks/5_codificacion_discretas.ipynb). Reglas de las variables discretas y de las pruebas de laboratorio.
+6. [Selección, codificación, PCA y remuestreo](notebooks/6_preprocesamiento_train_test.ipynb). Matriz de referencia y verificación de train y test.
+7. [Variantes y entrega final](notebooks/7_variantes_y_entrega.ipynb). Comparación de representaciones, imputación con MICE y matrices finales con y sin PCA.
+
+Otros archivos:
+
+- [Exploración inicial](notebooks/exploracion_inicial.ipynb) y [primeros diagramas](notebooks/primeros_diagramas_de_EDA.ipynb). Notebooks de exploración inicial que no forman parte del recorrido principal.
+- `helpers/`. Funciones compartidas por los notebooks (preprocesamiento, selección de variables, visualización y la referencia que reutiliza el notebook 7).
+- [Dataset](dataset). CSV original, diccionario administrativo y asignación de pacientes reservados para test.
 
 ## Tecnologías y herramientas
 
@@ -53,7 +64,8 @@ Principales librerías previstas:
 - **Seaborn:** visualización y análisis estadístico.
 - **Missingno:** exploración y visualización de valores faltantes.
 - **SciPy:** herramientas de análisis científico y estadístico.
-- **Scikit-learn:** aplicación de técnicas de aprendizaje automático.
+- **Scikit-learn:** codificación, PCA y utilidades de aprendizaje automático.
+- **miceforest:** imputación categórica encadenada (MICE) del notebook 7.
 
 Las dependencias y sus versiones se encuentran especificadas en `requirements.txt`.
 
@@ -75,6 +87,13 @@ cd Actividad-Grupal-AndD
 
 3. Crear y activar un entorno virtual:
 
+**macOS y Linux:**
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+```
+
 **Windows (PowerShell):**
 
 ```powershell
@@ -92,10 +111,10 @@ python -m pip install -r requirements.txt
 
 ## Objetivos del análisis
 
-- Caracterizar el dataset mediante el análisis de sus dimensiones, variables y tipos de datos.
-- Explorar distribuciones, patrones y relaciones entre variables.
-- Identificar valores faltantes, anomalías, inconsistencias y posibles outliers.
-- Aplicar técnicas de visualización e interpretar los resultados.
+- Caracterizar el dataset y separar una partición de test por paciente antes de explorar.
+- Explorar distribuciones y asociaciones, e identificar valores faltantes, anomalías y outliers.
+- Decidir representaciones por variable y justificarlas con train.
+- Construir matrices preparadas (con y sin PCA, con remuestreo de train) sin filtrar información de test.
 
 ## Estado del proyecto
 

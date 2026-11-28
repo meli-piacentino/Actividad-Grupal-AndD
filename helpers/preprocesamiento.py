@@ -64,6 +64,14 @@ FAMILIAS_ANTIDIABETICOS_ORALES = {
     "tiazolidinedionas": {"pioglitazone", "rosiglitazone", "troglitazone"},
 }
 ESTADOS_USO_MEDICAMENTO = ("Steady", "Up", "Down")
+# Los orales se resumen como administrado o no; insulin conserva sus cuatro estados.
+ANTIDIABETICOS_ORALES = tuple(m for m in MEDICAMENTOS_ANTIDIABETICOS if m != "insulin")
+# Orden clínico de los resultados medidos. `None` (prueba no solicitada) queda fuera del orden.
+PRUEBAS_LABORATORIO = {
+    "A1Cresult": ("Norm", ">7", ">8"),
+    "max_glu_serum": ("Norm", ">200", ">300"),
+}
+SUFIJO_MEDIDO = "_medido"
 ORDEN_EDAD = tuple(f"[{edad}-{edad + 10})" for edad in range(0, 100, 10))
 ORDEN_PESO = tuple(f"[{peso}-{peso + 25})" for peso in range(0, 200, 25)) + (">200",)
 DESCONOCIDO = "Desconocido"
@@ -118,6 +126,13 @@ def reglas_base_variables(
             regla = ReglaVariable("numerica", escalar=escalar_numericas)
         elif columna == "age":
             regla = ReglaVariable("ordinal", orden=ORDEN_EDAD)
+        elif columna in PRUEBAS_LABORATORIO:
+            # Resultado ordinal como rango numérico: la mediana de train cubre las pruebas
+            # no solicitadas y el indicador `<prueba>_medido` conserva esa ausencia.
+            regla = ReglaVariable(
+                "ordinal", orden=PRUEBAS_LABORATORIO[columna], imputacion="median",
+                escalar=escalar_numericas,
+            )
         else:
             usar_familias = agrupar_diagnosticos and columna in COLUMNAS_DIAGNOSTICO
             regla = ReglaVariable(
@@ -139,7 +154,8 @@ def reglas_preparacion_readmision(columnas):
         if regla.tratamiento == "numerica":
             reglas[columna] = replace(regla, imputacion="median")
         elif regla.tratamiento == "ordinal":
-            reglas[columna] = replace(regla, imputacion="most_frequent", escalar=True)
+            imputacion = "median" if _ordinal_por_rango(regla) else "most_frequent"
+            reglas[columna] = replace(regla, imputacion=imputacion, escalar=True)
         elif regla.tratamiento == "one_hot":
             opciones = {}
             if columna in MAPAS_ADMISION:
@@ -285,8 +301,26 @@ def cargar_particiones_readmision(ruta):
     return datos.loc[~es_test].copy(), datos.loc[es_test].copy()
 
 
+def _si_no(si, no):
+    """Devuelve "Sí"/"No" y deja NaN donde ninguna condición se cumple."""
+    return pd.Series(
+        np.select([si.to_numpy(dtype=bool), no.to_numpy(dtype=bool)], ["Sí", "No"], default=""),
+        index=si.index, dtype=object,
+    ).replace("", np.nan)
+
+
 def derivar_predictores_readmision(X):
-    """Agrega los tres conteos de tratamiento a partir de los estados originales."""
+    """Deriva los predictores de laboratorio y medicación a partir del registro original.
+
+    - Conteos de tratamiento: se calculan con los cuatro estados de los 21 fármacos,
+      antes de resumir los orales.
+    - Laboratorio: `<prueba>_medido` (Sí/No) indica si se solicitó la prueba y el resultado
+      queda solo para las mediciones; `None` pasa a NaN y se imputa en el pipeline.
+    - Antidiabéticos orales: binario de administración (Sí si Steady/Up/Down, No si No).
+      insulin conserva sus estados.
+    """
+    if any(f"{prueba}{SUFIJO_MEDIDO}" in X for prueba in PRUEBAS_LABORATORIO):
+        raise ValueError("Los predictores ya están derivados; aplicá la función una sola vez.")
     medicamentos = X.loc[:, list(MEDICAMENTOS_ANTIDIABETICOS)]
     estados_validos = medicamentos.isin(("No", *ESTADOS_USO_MEDICAMENTO)).all(axis=1)
     conteos = {
@@ -294,7 +328,17 @@ def derivar_predictores_readmision(X):
         CONTEOS_TRATAMIENTO[1]: medicamentos.eq("Up").sum(axis=1),
         CONTEOS_TRATAMIENTO[2]: medicamentos.eq("Down").sum(axis=1),
     }
-    return X.assign(**{columna: valores.where(estados_validos) for columna, valores in conteos.items()})
+    derivadas = {columna: valores.where(estados_validos) for columna, valores in conteos.items()}
+    for prueba, orden in PRUEBAS_LABORATORIO.items():
+        if prueba not in X:
+            continue
+        medida = X[prueba].isin(orden)
+        derivadas[prueba] = X[prueba].where(medida)
+        derivadas[f"{prueba}{SUFIJO_MEDIDO}"] = _si_no(medida, X[prueba].eq("None"))
+    for medicamento in ANTIDIABETICOS_ORALES:
+        estados = X[medicamento]
+        derivadas[medicamento] = _si_no(estados.isin(ESTADOS_USO_MEDICAMENTO), estados.eq("No"))
+    return X.assign(**derivadas)
 
 
 def derivar_historial_estadia_readmision(X):
@@ -319,7 +363,8 @@ def derivar_familias_orales_readmision(X):
             if principios_activos.intersection(medicamento.split("-"))
         ]
         estados = X[columnas]
-        alguna_prescripcion = estados.isin(ESTADOS_USO_MEDICAMENTO).any(axis=1)
+        # Acepta los estados originales o el binario de administración ya derivado.
+        alguna_prescripcion = estados.isin((*ESTADOS_USO_MEDICAMENTO, "Sí")).any(axis=1)
         todos_no = estados.eq("No").fillna(False).all(axis=1)
         familias[f"uso_{familia}"] = np.select(
             [alguna_prescripcion.to_numpy(dtype=bool), todos_no.to_numpy(dtype=bool)],
@@ -352,7 +397,16 @@ def normalizar_predictores(X, *, reglas):
             texto = texto.map(MAPAS_ADMISION[columna]).astype("string")
         elif regla.agrupacion not in {None, "categorias_raras"}:
             raise ValueError(f"{columna}: agrupación desconocida.")
-        if regla.tratamiento == "numerica":
+        if _ordinal_por_rango(regla):
+            fuera_de_orden = texto.notna() & ~texto.isin(regla.orden)
+            if fuera_de_orden.any():
+                raise ValueError(
+                    f"{columna}: valores fuera del orden {sorted(texto[fuera_de_orden].unique())}. "
+                    "Aplicá derivar_predictores_readmision antes de normalizar."
+                )
+            rangos = {nivel: float(rango) for rango, nivel in enumerate(regla.orden)}
+            datos[columna] = texto.map(rangos).astype(float)
+        elif regla.tratamiento == "numerica":
             datos[columna] = pd.to_numeric(texto, errors="coerce").astype(float)
             if regla.imputacion is None and datos[columna].isna().any():
                 raise ValueError(
@@ -364,6 +418,11 @@ def normalizar_predictores(X, *, reglas):
             datos[columna] = texto.astype(object).where(texto.notna(), np.nan)
 
     return datos
+
+
+def _ordinal_por_rango(regla):
+    """Una ordinal imputada con la mediana se normaliza como rango numérico."""
+    return regla.tratamiento == "ordinal" and regla.imputacion == "median"
 
 
 def _log1p_conteos(valores):
@@ -413,6 +472,9 @@ def _crear_transformador(columna, regla):
     if regla.tratamiento == "ordinal":
         if not regla.orden or len(regla.orden) != len(set(regla.orden)):
             raise ValueError(f"{columna}: la regla ordinal requiere un orden sin duplicados.")
+        if _ordinal_por_rango(regla):
+            # normalizar_predictores ya entregó el rango imputado (0, 1, 2).
+            return StandardScaler() if regla.escalar else "passthrough"
         ordinal = OrdinalEncoder(
             categories=[[*regla.orden, np.nan]],
             handle_unknown="use_encoded_value",
