@@ -1,0 +1,150 @@
+"""Selección univariada y análisis de redundancia con los encuentros de train."""
+
+from itertools import combinations
+
+import numpy as np
+import pandas as pd
+from scipy.stats import chi2_contingency, fisher_exact, kendalltau, mannwhitneyu, ttest_ind
+from sklearn.metrics import adjusted_mutual_info_score, mutual_info_score
+
+from .eda_utils import cramers_v, cramers_v_desde_chi2, eta_cuadrado, matriz_kendall, matriz_spearman
+
+
+ORDEN_RESULTADOS = {
+    "A1Cresult": ("Norm", ">7", ">8"),
+    "max_glu_serum": ("Norm", ">200", ">300"),
+}
+
+
+def _rangos_ordinales(datos, reglas):
+    ordenes = {
+        columna: regla.orden
+        for columna, regla in reglas.items()
+        if regla.tratamiento == "ordinal"
+    }
+    ordenes.update(ORDEN_RESULTADOS)
+    return pd.DataFrame({
+        columna: datos[columna].map({nivel: rango for rango, nivel in enumerate(orden)})
+        for columna, orden in ordenes.items()
+        if columna in datos
+    }, index=datos.index)
+
+
+def _asociaciones_predictores(datos, reglas, rangos):
+    numericas = [c for c in datos if reglas[c].tratamiento == "numerica"]
+    nominales = [c for c in datos if reglas[c].tratamiento == "one_hot" and c not in rangos]
+    escalas = pd.concat([datos[numericas], rangos], axis=1)
+    spearman, n_spearman = matriz_spearman(escalas, numericas)
+    kendall, n_kendall = matriz_kendall(escalas, escalas.columns)
+
+    filas = []
+    for a, b in combinations(numericas, 2):
+        filas.append((a, b, "Spearman", spearman.at[a, b], n_spearman.at[a, b], True))
+    for a, b in combinations(escalas, 2):
+        if a in rangos or b in rangos:
+            n = n_kendall.at[a, b]
+            # Una asociación condicionada a una prueba no cubre toda la cohorte.
+            filas.append((a, b, "Kendall τ-b", kendall.at[a, b], n, n == len(datos)))
+    for a, b in combinations(nominales, 2):
+        magnitud, n = cramers_v(datos[a], datos[b])
+        filas.append((a, b, "V de Cramér", magnitud, n, True))
+    return pd.DataFrame(filas, columns=[
+        "Variable 1", "Variable 2", "Método", "Asociación", "Pares", "Usar para redundancia",
+    ])
+
+
+def _contraste_numerico(valores, objetivo):
+    muestras = [valores[objetivo.eq(clase)].dropna() for clase in (0, 1)]
+    efecto, n = eta_cuadrado(objetivo, valores)
+    if min(map(len, muestras)) < 2 or valores.nunique() < 2:
+        return "Sin contraste", np.nan, "η²", efecto, n
+    if all(len(muestra) >= 30 and muestra.nunique() > 1 for muestra in muestras):
+        p = ttest_ind(*muestras, equal_var=False).pvalue
+        return "Welch", p, "η²", efecto, n
+    u, p = mannwhitneyu(muestras[1], muestras[0], alternative="two-sided")
+    efecto = 2 * u / (len(muestras[0]) * len(muestras[1])) - 1
+    return "Mann–Whitney", p, "r biserial de rangos", efecto, n
+
+
+def _contraste_nominal(valores, objetivo):
+    tabla = pd.crosstab(valores, objetivo)
+    n = int(tabla.to_numpy().sum())
+    if min(tabla.shape) < 2:
+        return "Sin contraste", np.nan, "V de Cramér", np.nan, n
+    resultado = chi2_contingency(tabla, correction=False)
+    efecto = cramers_v_desde_chi2(resultado.statistic, n, tabla.shape)
+    if resultado.expected_freq.min() >= 5:
+        return "χ²", resultado.pvalue, "V de Cramér", efecto, n
+    if tabla.shape == (2, 2):
+        return "Fisher", fisher_exact(tabla).pvalue, "V de Cramér", efecto, n
+    return "χ² sin soporte suficiente", np.nan, "V de Cramér", efecto, n
+
+
+def _contrastes_por_paciente(datos, objetivo, pacientes, reglas, rangos):
+    indices = pacientes.sample(frac=1, random_state=42).drop_duplicates().index
+    muestra = datos.loc[indices]
+    y = objetivo.loc[indices]
+    filas = {}
+    for columna, valores in muestra.items():
+        tratamiento = reglas[columna].tratamiento
+        if tratamiento == "numerica":
+            filas[columna] = _contraste_numerico(valores, y)
+        elif columna in rangos:
+            ordinal = rangos.loc[indices, columna].dropna()
+            tau, p = kendalltau(ordinal, y.loc[ordinal.index], variant="b")
+            filas[columna] = ("Kendall", p, "τ-b", tau, len(ordinal))
+        else:
+            filas[columna] = _contraste_nominal(valores, y)
+    return pd.DataFrame.from_dict(filas, orient="index", columns=[
+        "Contraste", "p descriptivo", "Medida de efecto", "Efecto", "N del contraste",
+    ])
+
+
+def seleccionar_variables(datos, objetivo, pacientes, reglas, *, faltantes, umbral=0.90):
+    """Ordena por información mutua ajustada y conserva asociaciones no redundantes."""
+    if not datos.index.equals(objetivo.index) or not datos.index.equals(pacientes.index):
+        raise ValueError("Predictores, etiquetas y pacientes deben tener el mismo índice.")
+    rangos = _rangos_ordinales(datos, reglas)
+    asociaciones = _asociaciones_predictores(datos, reglas, rangos)
+    contrastes = _contrastes_por_paciente(datos, objetivo, pacientes, reglas, rangos)
+
+    filas = []
+    for columna, valores in datos.items():
+        codigos, niveles = pd.factorize(valores)
+        mi = mutual_info_score(objetivo, codigos)
+        ami = adjusted_mutual_info_score(objetivo, codigos) if len(niveles) > 1 else 0.0
+        filas.append((columna, faltantes[columna], mi, ami))
+    resumen = pd.DataFrame(filas, columns=["Variable", "Faltantes (%)", "MI", "MI ajustada"])
+    resumen = resumen.sort_values(
+        ["MI ajustada", "Faltantes (%)", "Variable"], ascending=[False, True, True]
+    ).set_index("Variable")
+
+    altas = asociaciones.loc[
+        asociaciones["Usar para redundancia"] & asociaciones["Asociación"].abs().ge(umbral)
+    ]
+    pares_redundantes = {
+        frozenset((a, b)) for a, b in altas[["Variable 1", "Variable 2"]].itertuples(index=False)
+    }
+    seleccionadas, decisiones = [], {}
+    for columna, puntuacion in resumen["MI ajustada"].items():
+        if puntuacion <= 0:
+            decisiones[columna] = "MI ajustada ≤ 0"
+            continue
+        redundante = next(
+            (otra for otra in seleccionadas if frozenset((columna, otra)) in pares_redundantes),
+            None,
+        )
+        decisiones[columna] = f"Redundante con {redundante}" if redundante else "Seleccionada"
+        if redundante is None:
+            seleccionadas.append(columna)
+
+    ordinales = []
+    for columna, valores in rangos.items():
+        validos = valores.notna()
+        tau = kendalltau(valores[validos], objetivo[validos], variant="b").statistic
+        ordinales.append((columna, int(validos.sum()), tau))
+    kendall_objetivo = pd.DataFrame(
+        ordinales, columns=["Variable", "Pares", "Kendall τ-b"]
+    ).set_index("Variable")
+    resumen["Decisión"] = pd.Series(decisiones)
+    return seleccionadas, resumen.join(contrastes), asociaciones, kendall_objetivo

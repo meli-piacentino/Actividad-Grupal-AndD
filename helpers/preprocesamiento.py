@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass, replace
 from functools import partial
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -29,6 +30,7 @@ from .imputacion import ImputadorMixto
 OBJETIVO = "readmitted"
 MAPA_READMISION_30_DIAS = {"NO": 0, ">30": 0, "<30": 1}
 GRUPO = "patient_nbr"
+ARCHIVO_PACIENTES_TEST = "pacientes_test.csv"
 IDENTIFICADORES = ("encounter_id", GRUPO)
 COLUMNAS_NUMERICAS = (
     "time_in_hospital",
@@ -40,8 +42,53 @@ COLUMNAS_NUMERICAS = (
     "number_inpatient",
     "number_diagnoses",
 )
+CONTEOS_TRATAMIENTO = (
+    "num_diabetes_medications",
+    "num_medications_up",
+    "num_medications_down",
+)
+MEDICAMENTOS_ANTIDIABETICOS = (
+    "metformin", "repaglinide", "nateglinide", "chlorpropamide", "glimepiride",
+    "acetohexamide", "glipizide", "glyburide", "tolbutamide", "pioglitazone",
+    "rosiglitazone", "acarbose", "miglitol", "troglitazone", "tolazamide",
+    "insulin", "glyburide-metformin", "glipizide-metformin",
+    "glimepiride-pioglitazone", "metformin-rosiglitazone", "metformin-pioglitazone",
+)
+FAMILIAS_ANTIDIABETICOS_ORALES = {
+    "biguanidas": {"metformin"},
+    "sulfonilureas": {
+        "acetohexamide", "chlorpropamide", "glimepiride", "glipizide", "glyburide",
+        "tolazamide", "tolbutamide",
+    },
+    "glinidas": {"nateglinide", "repaglinide"},
+    "tiazolidinedionas": {"pioglitazone", "rosiglitazone", "troglitazone"},
+}
+ESTADOS_USO_MEDICAMENTO = ("Steady", "Up", "Down")
 ORDEN_EDAD = tuple(f"[{edad}-{edad + 10})" for edad in range(0, 100, 10))
 ORDEN_PESO = tuple(f"[{peso}-{peso + 25})" for peso in range(0, 200, 25)) + (">200",)
+DESCONOCIDO = "Desconocido"
+NO_APLICA = "No aplica"
+OTROS = "Otros"
+
+# Agrupaciones del diccionario administrativo y del notebook 4.
+MAPAS_ADMISION = {
+    "admission_type_id": {
+        "1": "Emergency", "2": "Urgent", "3": "Elective",
+        "4": "Newborn", "7": "Trauma Center",
+    },
+    "admission_source_id": {
+        "1": "Referral", "2": "Referral", "3": "Referral",
+        "4": "Transfer from a hospital", "5": "Transfer from SNF",
+        "6": "Transfer from another health care facility", "7": "Emergency Room",
+        "8": "Court/Law Enforcement", "10": "Transfer from Critical Access Hospital",
+        "11": "Birth / Neonatal", "12": "Birth / Neonatal",
+        "13": "Birth / Neonatal", "14": "Birth / Neonatal",
+        "18": "Home health agency", "19": "Home health agency",
+        "22": "Hospital inpatient transfer / separate claim",
+        "23": "Birth / Neonatal", "24": "Birth / Neonatal",
+        "25": "Transfer from Ambulatory Surgery Center", "26": "Transfer from Hospice",
+    },
+}
 
 
 @dataclass(frozen=True)
@@ -50,12 +97,13 @@ class ReglaVariable:
 
     tratamiento: str
     imputacion: str | None = "auto"
-    escalar: bool = True
+    escalar: bool | None = None
     transformacion: str | None = None
     frecuencia_minima: int | float | None = 10
     orden: tuple[str, ...] = ()
     valores_faltantes: tuple[str, ...] = ()
     agrupacion: str | None = None
+    relleno: str | None = None
 
 
 def reglas_base_variables(
@@ -66,7 +114,7 @@ def reglas_base_variables(
     for columna in columnas:
         if columna in IDENTIFICADORES or columna == OBJETIVO:
             continue
-        if columna in COLUMNAS_NUMERICAS:
+        if columna in (*COLUMNAS_NUMERICAS, *CONTEOS_TRATAMIENTO):
             regla = ReglaVariable("numerica", escalar=escalar_numericas)
         elif columna == "age":
             regla = ReglaVariable("ordinal", orden=ORDEN_EDAD)
@@ -79,6 +127,28 @@ def reglas_base_variables(
                 agrupacion="familias_icd9" if usar_familias else None,
             )
         reglas[columna] = regla
+    return reglas
+
+
+def reglas_preparacion_readmision(columnas):
+    """Define el tratamiento final de los predictores de readmisión."""
+    reglas = reglas_base_variables(columnas, frecuencia_minima=None)
+    exclusiones = {"weight", "examide", "citoglipton", "diabetesMed", "discharge_disposition_id"}
+    reglas = excluir_variables(reglas, exclusiones.intersection(reglas))
+    for columna, regla in reglas.items():
+        if regla.tratamiento == "numerica":
+            reglas[columna] = replace(regla, imputacion="median")
+        elif regla.tratamiento == "ordinal":
+            reglas[columna] = replace(regla, imputacion="most_frequent", escalar=True)
+        elif regla.tratamiento == "one_hot":
+            opciones = {}
+            if columna in MAPAS_ADMISION:
+                opciones["agrupacion"] = "admision"
+            elif columna in COLUMNAS_DIAGNOSTICO:
+                opciones["agrupacion"] = "diagnosticos_icd9"
+            elif columna in {"medical_specialty", "payer_code"}:
+                opciones.update(agrupacion="categorias_raras", frecuencia_minima=0.005)
+            reglas[columna] = replace(regla, imputacion=None, relleno=DESCONOCIDO, **opciones)
     return reglas
 
 
@@ -113,6 +183,33 @@ class FiltroCategoricasConstantes(TransformerMixin, BaseEstimator):
     def get_feature_names_out(self, input_features=None):
         check_is_fitted(self, "conservadas_")
         return self.conservadas_.to_numpy()
+
+
+class AgrupadorCategoriasRaras(TransformerMixin, BaseEstimator):
+    """Aprende qué categorías tienen soporte suficiente en train."""
+
+    def __init__(self, frecuencias):
+        self.frecuencias = frecuencias
+
+    def fit(self, X, y=None):
+        self.feature_names_in_ = X.columns.to_numpy()
+        self.categorias_frecuentes_ = {}
+        for columna, minimo in self.frecuencias.items():
+            frecuencias = X[columna].value_counts(normalize=True)
+            frecuentes = frecuencias[frecuencias >= minimo].index
+            self.categorias_frecuentes_[columna] = frecuentes.union([DESCONOCIDO])
+        return self
+
+    def transform(self, X):
+        check_is_fitted(self, "categorias_frecuentes_")
+        datos = X.copy()
+        for columna, frecuentes in self.categorias_frecuentes_.items():
+            datos[columna] = X[columna].where(X[columna].isin(frecuentes), OTROS)
+        return datos
+
+    def get_feature_names_out(self, input_features=None):
+        check_is_fitted(self, "feature_names_in_")
+        return self.feature_names_in_.copy()
 
 
 def cargar_datos_readmision(ruta):
@@ -156,6 +253,81 @@ def separar_train_test(datos, *, n_splits=5, random_state=42):
     return datos.iloc[indices_train].copy(), datos.iloc[indices_test].copy()
 
 
+def _cargar_cohorte_y_mascara_test(ruta):
+    """Recupera la asignación de pacientes guardada por el notebook 1."""
+    datos = cargar_datos_readmision(ruta)
+    ruta_pacientes = Path(ruta).with_name(ARCHIVO_PACIENTES_TEST)
+    if not ruta_pacientes.is_file():
+        raise FileNotFoundError(f"Ejecutá el notebook 1 para generar {ruta_pacientes}.")
+
+    pacientes_test = pd.read_csv(ruta_pacientes, dtype={GRUPO: "int64"})[GRUPO]
+    if pacientes_test.empty or pacientes_test.duplicated().any():
+        raise ValueError("La lista de pacientes de test debe ser no vacía y sin duplicados.")
+    if datos[GRUPO].isna().any() or not pacientes_test.isin(datos[GRUPO]).all():
+        raise ValueError("Los identificadores de paciente no coinciden con la partición guardada.")
+
+    es_test = datos[GRUPO].isin(pacientes_test)
+    if es_test.all():
+        raise ValueError("La partición guardada deja train vacío.")
+    return datos, es_test
+
+
+def cargar_train_readmision(ruta):
+    """Devuelve solo train con las etiquetas originales para el EDA."""
+    datos, es_test = _cargar_cohorte_y_mascara_test(ruta)
+    return datos.loc[~es_test].copy()
+
+
+def cargar_particiones_readmision(ruta):
+    """Devuelve las particiones guardadas, con el objetivo binario para modelado."""
+    datos, es_test = _cargar_cohorte_y_mascara_test(ruta)
+    datos[OBJETIVO] = codificar_readmision_30_dias(datos[OBJETIVO])
+    return datos.loc[~es_test].copy(), datos.loc[es_test].copy()
+
+
+def derivar_predictores_readmision(X):
+    """Agrega los tres conteos de tratamiento a partir de los estados originales."""
+    medicamentos = X.loc[:, list(MEDICAMENTOS_ANTIDIABETICOS)]
+    estados_validos = medicamentos.isin(("No", *ESTADOS_USO_MEDICAMENTO)).all(axis=1)
+    conteos = {
+        CONTEOS_TRATAMIENTO[0]: medicamentos.isin(ESTADOS_USO_MEDICAMENTO).sum(axis=1),
+        CONTEOS_TRATAMIENTO[1]: medicamentos.eq("Up").sum(axis=1),
+        CONTEOS_TRATAMIENTO[2]: medicamentos.eq("Down").sum(axis=1),
+    }
+    return X.assign(**{columna: valores.where(estados_validos) for columna, valores in conteos.items()})
+
+
+def derivar_historial_estadia_readmision(X):
+    """Cruza internaciones previas y duración observada mediante cortes fijos."""
+    internaciones = pd.to_numeric(X["number_inpatient"], errors="coerce")
+    internaciones = internaciones.where(np.isfinite(internaciones) & internaciones.eq(internaciones.round()))
+    historial = internaciones.clip(upper=2).map({0: "0", 1: "1", 2: "2+"}).astype("string")
+    duracion = pd.to_numeric(X["time_in_hospital"], errors="coerce")
+    duracion = duracion.where(duracion.eq(duracion.round()))
+    estadia = pd.cut(duracion, [0, 3, 7, 14], labels=["1–3 días", "4–7 días", "8–14 días"])
+    return historial.str.cat(estadia.astype("string"), sep=" / ").fillna(DESCONOCIDO).rename(
+        "historial_x_estadia"
+    )
+
+
+def derivar_familias_orales_readmision(X):
+    """Identifica el uso registrado de cada familia, incluidos los productos combinados."""
+    familias = {}
+    for familia, principios_activos in FAMILIAS_ANTIDIABETICOS_ORALES.items():
+        columnas = [
+            medicamento for medicamento in MEDICAMENTOS_ANTIDIABETICOS
+            if principios_activos.intersection(medicamento.split("-"))
+        ]
+        estados = X[columnas]
+        alguna_prescripcion = estados.isin(ESTADOS_USO_MEDICAMENTO).any(axis=1)
+        todos_no = estados.eq("No").fillna(False).all(axis=1)
+        familias[f"uso_{familia}"] = np.select(
+            [alguna_prescripcion.to_numpy(dtype=bool), todos_no.to_numpy(dtype=bool)],
+            ["Sí", "No"], default=DESCONOCIDO,
+        )
+    return pd.DataFrame(familias, index=X.index)
+
+
 def normalizar_predictores(X, *, reglas):
     """Aplica reglas del diccionario y tipos sin estimar parámetros."""
     prohibidas = X.columns.intersection([*IDENTIFICADORES, OBJETIVO])
@@ -166,12 +338,20 @@ def normalizar_predictores(X, *, reglas):
     datos = limpiar_faltantes_eda(X.loc[:, columnas])
     for columna, valores in datos.items():
         regla = reglas[columna]
+        if regla.tratamiento == "numerica" and regla.agrupacion is not None:
+            raise ValueError(f"{columna}: agrupación no compatible con una numérica.")
         texto = texto_para_faltantes(valores)
         texto = texto.mask(texto.isin(regla.valores_faltantes))
-        if regla.agrupacion is not None:
-            if regla.agrupacion != "familias_icd9" or regla.tratamiento == "numerica":
-                raise ValueError(f"{columna}: agrupación no compatible con la regla.")
+        if regla.agrupacion in {"familias_icd9", "diagnosticos_icd9"}:
             texto = agrupar_familias_icd9(texto, etiqueta_faltante=pd.NA)
+            if regla.agrupacion == "diagnosticos_icd9" and columna != "diag_1":
+                posicion = COLUMNAS_DIAGNOSTICO.index(columna) + 1
+                cantidad = pd.to_numeric(X["number_diagnoses"], errors="coerce")
+                texto = texto.mask(texto.isna() & cantidad.lt(posicion), NO_APLICA)
+        elif regla.agrupacion == "admision":
+            texto = texto.map(MAPAS_ADMISION[columna]).astype("string")
+        elif regla.agrupacion not in {None, "categorias_raras"}:
+            raise ValueError(f"{columna}: agrupación desconocida.")
         if regla.tratamiento == "numerica":
             datos[columna] = pd.to_numeric(texto, errors="coerce").astype(float)
             if regla.imputacion is None and datos[columna].isna().any():
@@ -179,6 +359,8 @@ def normalizar_predictores(X, *, reglas):
                     f"{columna}: hay faltantes y la imputación está desactivada."
                 )
         else:
+            if regla.relleno is not None:
+                texto = texto.fillna(regla.relleno)
             datos[columna] = texto.astype(object).where(texto.notna(), np.nan)
 
     return datos
@@ -194,9 +376,19 @@ def _indicador_positivo(valores):
     return (valores > 0).astype(float).where(pd.notna(valores))
 
 
+def _agrupar_desde_dos(valores):
+    return valores.clip(upper=2)
+
+
+def _indicador_nueve_o_mas(valores):
+    return (valores >= 9).astype(float).where(pd.notna(valores))
+
+
 TRANSFORMACIONES_NUMERICAS = {
     "log1p": _log1p_conteos,
     "indicador_positivo": _indicador_positivo,
+    "agrupar_desde_dos": _agrupar_desde_dos,
+    "indicador_nueve_o_mas": _indicador_nueve_o_mas,
 }
 
 
@@ -210,22 +402,26 @@ def _crear_transformador(columna, regla):
                 TRANSFORMACIONES_NUMERICAS[regla.transformacion],
                 feature_names_out="one-to-one",
             )))
-        if regla.escalar:
+        if regla.escalar is not False:
             pasos.append(("escalado", StandardScaler()))
         return Pipeline(pasos) if pasos else "passthrough"
     if regla.tratamiento == "one_hot":
+        frecuencia = None if regla.agrupacion == "categorias_raras" else regla.frecuencia_minima
         return OneHotEncoder(
-            handle_unknown="infrequent_if_exist", min_frequency=regla.frecuencia_minima
+            handle_unknown="infrequent_if_exist", min_frequency=frecuencia
         )
     if regla.tratamiento == "ordinal":
         if not regla.orden or len(regla.orden) != len(set(regla.orden)):
             raise ValueError(f"{columna}: la regla ordinal requiere un orden sin duplicados.")
-        return OrdinalEncoder(
+        ordinal = OrdinalEncoder(
             categories=[[*regla.orden, np.nan]],
             handle_unknown="use_encoded_value",
             unknown_value=-1,
             encoded_missing_value=-2,
         )
+        if regla.escalar:
+            return Pipeline([("ordinal", ordinal), ("escalado", StandardScaler())])
+        return ordinal
     raise ValueError(f"{columna}: tratamiento desconocido {regla.tratamiento!r}.")
 
 
@@ -238,32 +434,33 @@ def _columna_si_presente(columna, X):
     return [columna] if columna in X.columns else []
 
 
-def crear_preprocesador(
+def crear_preparacion_variables(
     reglas, *, umbral_simple=0.05, max_iter=10, random_state=42,
     excluir_categoricas_constantes=True,
 ):
-    """Construye un pipeline sin ajustar a partir de las reglas por variable."""
+    """Prepara las variables originales para la selección, antes de codificarlas."""
     reglas = dict(reglas)
     columnas_prohibidas = set(reglas) & {*IDENTIFICADORES, OBJETIVO}
     if columnas_prohibidas:
         raise ValueError(f"Las reglas solo aplican a predictores: {sorted(columnas_prohibidas)}")
-    transformadores = [
-        (
-            f"var_{columna}", _crear_transformador(columna, regla),
-            partial(_columna_si_presente, columna),
-        )
+    frecuencias = {
+        columna: regla.frecuencia_minima
         for columna, regla in reglas.items()
-        if regla.tratamiento != "excluir"
-    ]
-    if not transformadores:
+        if regla.agrupacion == "categorias_raras" and regla.tratamiento == "one_hot"
+    }
+    if all(regla.tratamiento == "excluir" for regla in reglas.values()):
         raise ValueError("Definí al menos una regla para una variable que quieras usar.")
 
-    return Pipeline([
+    pasos = [
         ("normalizacion", FunctionTransformer(
             normalizar_predictores,
             kw_args={"reglas": reglas},
             feature_names_out=_nombres_normalizados,
         )),
+    ]
+    if frecuencias:
+        pasos.append(("categorias_raras", AgrupadorCategoriasRaras(frecuencias)))
+    pasos.extend([
         ("filtro_constantes", FiltroCategoricasConstantes(excluir_categoricas_constantes)),
         ("imputacion", ImputadorMixto(
             {
@@ -273,7 +470,49 @@ def crear_preprocesador(
             umbral_simple=umbral_simple, max_iter=max_iter,
             random_state=random_state,
         )),
-        ("por_variable", ColumnTransformer(
-            transformadores, sparse_threshold=1.0, verbose_feature_names_out=False
-        )),
     ])
+    return Pipeline(pasos)
+
+
+def crear_codificador(reglas):
+    """Codifica y escala las variables solicitadas según sus reglas."""
+    transformadores = [
+        (
+            f"var_{columna}", _crear_transformador(columna, regla),
+            partial(_columna_si_presente, columna),
+        )
+        for columna, regla in reglas.items()
+        if regla.tratamiento != "excluir"
+    ]
+    return ColumnTransformer(
+        transformadores, sparse_threshold=1.0, verbose_feature_names_out=False
+    )
+
+
+def crear_preprocesador(
+    reglas, *, umbral_simple=0.05, max_iter=10, random_state=42,
+    excluir_categoricas_constantes=True,
+):
+    """Construye un pipeline completo sin ajustar."""
+    preparacion = crear_preparacion_variables(
+        reglas, umbral_simple=umbral_simple, max_iter=max_iter, random_state=random_state,
+        excluir_categoricas_constantes=excluir_categoricas_constantes,
+    )
+    return Pipeline([*preparacion.steps, ("por_variable", crear_codificador(reglas))])
+
+
+def indices_remuestreo_hibrido(y, *, proporcion_sobre=0.25, proporcion_final=0.50, semilla=42):
+    """Devuelve posiciones de train tras replicar clase 1 y submuestrear clase 0."""
+    y = np.asarray(y)
+    if y.ndim != 1 or set(np.unique(y)) != {0, 1}:
+        raise ValueError("El remuestreo requiere un objetivo binario con ambas clases.")
+    negativos = np.flatnonzero(y == 0)
+    positivos = np.flatnonzero(y == 1)
+    razon_original = len(positivos) / len(negativos)
+    if not razon_original < proporcion_sobre < proporcion_final <= 1:
+        raise ValueError("La razón original debe ser menor que las razones de sobre y submuestreo.")
+    rng = np.random.default_rng(semilla)
+    cantidad_positivos = int(proporcion_sobre * len(negativos))
+    adicionales = rng.choice(positivos, cantidad_positivos - len(positivos), replace=True)
+    conservados = rng.choice(negativos, int(cantidad_positivos / proporcion_final), replace=False)
+    return rng.permutation(np.concatenate((positivos, adicionales, conservados)))
