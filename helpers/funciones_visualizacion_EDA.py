@@ -1,5 +1,6 @@
 import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
+from matplotlib.ticker import MaxNLocator
 import seaborn as sns
 import numpy as np
 import pandas as pd
@@ -542,19 +543,21 @@ def plot_distributions(df, columns=None, n_cols=2, sample_size=1000, figsize=Non
     n_rows = math.ceil(len(columns) / n_cols)
 
     if figsize is None:
-        figsize = (8.5 * n_cols, 4.5 * n_rows)
+        figsize = (8.5 * n_cols, 5.2 * n_rows + 1.3)
 
     fig = plt.figure(figsize=figsize)
+    alto = figsize[1]
 
     outer = fig.add_gridspec(
         n_rows,
         n_cols,
-        hspace=0.48,
+        hspace=0.55,
         wspace=0.22,
         left=0.06,
         right=0.97,
-        top=0.94,
-        bottom=0.05
+        # Reserva un espacio fijo (en pulgadas) para el título general.
+        top=1 - 1.5 / alto,
+        bottom=0.55 / alto
     )
 
     rng = np.random.default_rng(42)
@@ -673,7 +676,8 @@ def plot_distributions(df, columns=None, n_cols=2, sample_size=1000, figsize=Non
         # =====================================
 
         # Bins enteros para variables de conteo
-        if np.all(np.isclose(s, np.round(s))):
+        es_conteo = bool(np.all(np.isclose(s, np.round(s))))
+        if es_conteo:
             bins = np.arange(
                 np.floor(s.min()) - 0.5,
                 np.ceil(s.max()) + 1.5,
@@ -692,22 +696,10 @@ def plot_distributions(df, columns=None, n_cols=2, sample_size=1000, figsize=Non
             alpha=0.85
         )
 
-        ax_hist.text(
-            0.02,
-            0.98,
-            f"Asimetría (skewness): {asimetria:.2f}\n"
-            f"Curtosis exceso (kurtosis): {curtosis_exceso:.2f}",
-            transform=ax_hist.transAxes,
-            ha="left",
-            va="top",
-            fontsize=9,
-            bbox={
-                "boxstyle": "round,pad=0.3",
-                "facecolor": "white",
-                "edgecolor": "#E5E7EB",
-                "alpha": 0.9
-            }
-        )
+        # Margen superior para que la leyenda no tape las barras.
+        ax_hist.set_ylim(0, ax_hist.get_ylim()[1] * 1.3)
+        if es_conteo:
+            ax_hist.xaxis.set_major_locator(MaxNLocator(integer=True))
 
         # Medidas de tendencia central
         stats = [
@@ -760,16 +752,24 @@ def plot_distributions(df, columns=None, n_cols=2, sample_size=1000, figsize=Non
             fontsize=13,
             fontweight="bold",
             loc="left",
-            pad=13
+            pad=24
         )
 
         ax_box.text(
-            1, 1.15,
-            f"Outliers: {n_outliers:,} ({pct:.1f}%)",
+            1, 1.12,
+            f"Outliers: {n_outliers:,} ({pct:.1f} %)",
             transform=ax_box.transAxes,
             ha="right",
             fontsize=9,
             color=colors["outlier"]
+        )
+        ax_box.text(
+            0, 1.12,
+            f"Asimetría: {asimetria:.2f} · Curtosis (exceso): {curtosis_exceso:.2f}",
+            transform=ax_box.transAxes,
+            ha="left",
+            fontsize=9,
+            color=GRIS
         )
 
         ax_hist.set_xlabel("Valor", fontsize=10)
@@ -783,10 +783,11 @@ def plot_distributions(df, columns=None, n_cols=2, sample_size=1000, figsize=Non
 
     fig.suptitle(
         "Distribución de variables numéricas",
-        fontsize=22,
+        fontsize=20,
         fontweight="bold",
-        y=0.985
+        y=1 - 0.3 / alto
     )
+    plt.show()
 
 
 
