@@ -96,7 +96,23 @@ MAPAS_ADMISION = {
         "23": "Birth / Neonatal", "24": "Birth / Neonatal",
         "25": "Transfer from Ambulatory Surgery Center", "26": "Transfer from Hospice",
     },
+    # Los fallecimientos (11, 19, 20, 21) se excluyen de la cohorte antes de llegar aquí.
+    "discharge_disposition_id": {
+        "1": "Home", "6": "Home with healthcare", "8": "Home with healthcare",
+        "2": "Hospital transfer", "10": "Hospital transfer", "29": "Hospital transfer",
+        "3": "Nursing and intermediate care facility", "4": "Nursing and intermediate care facility",
+        "24": "Nursing and intermediate care facility",
+        "5": "Other healthcare institution", "30": "Other healthcare institution",
+        "7": "Left AMA", "9": "Inpatient admission",
+        "12": "Still patient or expected to return",
+        "13": "Hospice / home", "14": "Hospice / medical facility", "15": "Swing bed",
+        "16": "Outpatient services", "17": "Outpatient services",
+        "22": "Rehabilitation facility", "23": "Long term care hospital",
+        "27": "Federal healthcare facility", "28": "Psychiatric hospital",
+    },
 }
+# Destinos al alta con la palabra `Expired` en IDS_mapping.csv.
+CODIGOS_FALLECIMIENTO = (11, 19, 20, 21)
 
 
 @dataclass(frozen=True)
@@ -148,7 +164,7 @@ def reglas_base_variables(
 def reglas_preparacion_readmision(columnas):
     """Define el tratamiento final de los predictores de readmisión."""
     reglas = reglas_base_variables(columnas, frecuencia_minima=None)
-    exclusiones = {"weight", "examide", "citoglipton", "diabetesMed", "discharge_disposition_id"}
+    exclusiones = {"weight", "examide", "citoglipton", "diabetesMed"}
     reglas = excluir_variables(reglas, exclusiones.intersection(reglas))
     for columna, regla in reglas.items():
         if regla.tratamiento == "numerica":
@@ -299,6 +315,16 @@ def cargar_particiones_readmision(ruta):
     datos, es_test = _cargar_cohorte_y_mascara_test(ruta)
     datos[OBJETIVO] = codificar_readmision_30_dias(datos[OBJETIVO])
     return datos.loc[~es_test].copy(), datos.loc[es_test].copy()
+
+
+def excluir_fallecimientos(datos):
+    """Quita los encuentros que terminan en fallecimiento: no pueden readmitirse.
+
+    Es una regla fija de la cohorte (como en Strack et al.), no un parámetro aprendido,
+    así que se aplica igual a train y a test.
+    """
+    codigo = pd.to_numeric(datos["discharge_disposition_id"], errors="coerce")
+    return datos.loc[~codigo.isin(CODIGOS_FALLECIMIENTO)].copy()
 
 
 def _si_no(si, no):

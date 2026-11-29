@@ -5,6 +5,7 @@ from itertools import combinations
 import numpy as np
 import pandas as pd
 from scipy.stats import chi2_contingency, fisher_exact, kendalltau, mannwhitneyu, ttest_ind
+from sklearn.feature_selection import f_classif
 from sklearn.metrics import adjusted_mutual_info_score, mutual_info_score
 
 from .eda_utils import cramers_v, cramers_v_desde_chi2, eta_cuadrado, matriz_kendall, matriz_spearman
@@ -150,3 +151,32 @@ def seleccionar_variables(datos, objetivo, pacientes, reglas, *, faltantes, umbr
     ).set_index("Variable")
     resumen["Decisión"] = pd.Series(decisiones)
     return seleccionadas, resumen.join(contrastes), asociaciones, kendall_objetivo
+
+
+def comparar_metodos_relevancia(datos, objetivo, reglas, mi_ajustada):
+    """Puntúa cada variable con ANOVA F, χ² y MI ajustada y normaliza cada método por su máximo.
+
+    ANOVA F se aplica a numéricas y ordinales (como rango); χ² a nominales y binarias,
+    con la tabla de contingencia de la variable completa. La MI ajustada cubre todas.
+    """
+    rangos = _rangos_ordinales(datos, reglas)
+    filas = {}
+    for columna, valores in datos.items():
+        if reglas[columna].tratamiento == "numerica" or columna in rangos:
+            x = (rangos[columna] if columna in rangos else valores).astype(float)
+            validos = x.notna()
+            f, p = f_classif(x[validos].to_frame(), objetivo[validos])
+            filas[columna] = {"Tipo": "Numérica u ordinal", "ANOVA F": f[0], "p ANOVA": p[0]}
+        else:
+            resultado = chi2_contingency(pd.crosstab(valores, objetivo), correction=False)
+            filas[columna] = {
+                "Tipo": "Nominal", "χ²": resultado.statistic, "p χ²": resultado.pvalue,
+                "Categorías": valores.nunique(),
+            }
+    puntuaciones = pd.DataFrame.from_dict(filas, orient="index")
+    puntuaciones["MI ajustada"] = mi_ajustada.reindex(puntuaciones.index)
+    metodos = ["ANOVA F", "χ²", "MI ajustada"]
+    # Una MI ajustada negativa equivale a ninguna información: se recorta en cero.
+    normalizadas = puntuaciones[metodos].clip(lower=0)
+    normalizadas = normalizadas / normalizadas.max()
+    return puntuaciones.loc[mi_ajustada.index], normalizadas.loc[mi_ajustada.index]
