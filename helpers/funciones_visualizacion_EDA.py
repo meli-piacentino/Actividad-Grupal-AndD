@@ -1111,7 +1111,7 @@ def plot_matriz_asociaciones(matriz, metodo='spearman', annot=None, figsize=None
     return fig
 
 
-def plot_asociaciones_objetivo(resumen, medida='V de Cramér', top_n=15):
+def plot_asociaciones_objetivo(resumen, medida='V de Cramér', top_n=15, objetivo='readmitted'):
     """Ranking de asociaciones con el objetivo, por medida estadística.
 
     Graficar V de Cramér y Eta² por separado: no son equivalentes.
@@ -1127,7 +1127,7 @@ def plot_asociaciones_objetivo(resumen, medida='V de Cramér', top_n=15):
         ax.text(val + .01, y, f'{val:.3f}', va='center', fontsize=9)
     ax.set_xlim(0, min(1.1, max(.1, datos['Asociación'].max() * 1.25)))
     ax.set_xlabel(medida)
-    ax.set_title(f'Asociaciones con readmitted ({medida})', fontsize=13)
+    ax.set_title(f'Asociaciones con {objetivo} ({medida})', fontsize=13)
     ax.grid(axis='x', alpha=.2)
     ax.set_axisbelow(True)
     sns.despine(ax=ax, left=True)

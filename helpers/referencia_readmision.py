@@ -93,6 +93,7 @@ def construir_referencia(ruta_csv, umbral_varianza=UMBRAL_VARIANZA):
     faltantes_train = faltantes_train + 100 * train_original.eq(DESCONOCIDO).mean()
     seleccionadas, resumen_seleccion, asociaciones, _ = seleccionar_variables(
         train_original, y_train, train[GRUPO], reglas, faltantes=faltantes_train,
+        encuentros=train["encounter_id"],
     )
     if not seleccionadas:
         raise ValueError("La selección dejó el conjunto sin variables.")

@@ -4,7 +4,9 @@ from itertools import combinations
 
 import numpy as np
 import pandas as pd
-from scipy.stats import chi2_contingency, fisher_exact, kendalltau, mannwhitneyu, ttest_ind
+from scipy.stats import (
+    chi2_contingency, fisher_exact, kendalltau, levene, mannwhitneyu, shapiro, ttest_ind,
+)
 from sklearn.feature_selection import f_classif
 from sklearn.metrics import adjusted_mutual_info_score, mutual_info_score
 
@@ -56,12 +58,43 @@ def _asociaciones_predictores(datos, reglas, rangos):
     ])
 
 
-def _contraste_numerico(valores, objetivo):
+def _indices_primer_ingreso(pacientes, encuentros):
+    """Menor encounter_id por paciente; aproxima el primer encuentro disponible sin fechas."""
+    if not pacientes.index.equals(encuentros.index) or not pacientes.index.is_unique:
+        raise ValueError("Pacientes y encuentros deben tener índices únicos y alineados.")
+    orden = pd.to_numeric(encuentros, errors="raise")
+    if (pacientes.isna().any() or orden.isna().any()
+            or not np.isfinite(orden).all() or orden.duplicated().any()):
+        raise ValueError("Se requieren pacientes no nulos y encounter_id únicos y no nulos.")
+    return pd.DataFrame({"Paciente": pacientes, "Encuentro": orden}).sort_values(
+        "Encuentro", kind="stable"
+    ).drop_duplicates("Paciente").index
+
+
+def _supuestos_numericos(valores, objetivo):
+    muestras = [valores[objetivo.eq(clase)].dropna() for clase in (0, 1)]
+    controles = {"N (0)": len(muestras[0]), "N (1)": len(muestras[1]),
+                 "p Shapiro (mín.)": np.nan, "p Levene": np.nan}
+    if all(len(muestra) >= 3 and muestra.nunique() > 1 for muestra in muestras):
+        # Shapiro no garantiza precisión del p con más de 5.000 observaciones.
+        controles["p Shapiro (mín.)"] = min(
+            shapiro(muestra.sample(n=min(5000, len(muestra)), random_state=42)).pvalue
+            for muestra in muestras
+        )
+        controles["p Levene"] = levene(*muestras, center="median").pvalue
+    return controles
+
+
+def _contraste_numerico(valores, objetivo, controles=None):
     muestras = [valores[objetivo.eq(clase)].dropna() for clase in (0, 1)]
     efecto, n = eta_cuadrado(objetivo, valores)
     if min(map(len, muestras)) < 2 or valores.nunique() < 2:
         return "Sin contraste", np.nan, "η²", efecto, n
-    if all(len(muestra) >= 30 and muestra.nunique() > 1 for muestra in muestras):
+    controles = _supuestos_numericos(valores, objetivo) if controles is None else controles
+    if controles["p Shapiro (mín.)"] > 0.05:
+        if controles["p Levene"] > 0.05:
+            _, p = f_classif(valores.dropna().to_frame(), objetivo.loc[valores.dropna().index])
+            return "ANOVA", p[0], "η²", efecto, n
         p = ttest_ind(*muestras, equal_var=False).pvalue
         return "Welch", p, "η²", efecto, n
     u, p = mannwhitneyu(muestras[1], muestras[0], alternative="two-sided")
@@ -83,33 +116,46 @@ def _contraste_nominal(valores, objetivo):
     return "χ² sin soporte suficiente", np.nan, "V de Cramér", efecto, n
 
 
-def _contrastes_por_paciente(datos, objetivo, pacientes, reglas, rangos):
-    indices = pacientes.sample(frac=1, random_state=42).drop_duplicates().index
+def _contrastes_por_paciente(datos, objetivo, pacientes, encuentros, reglas, rangos):
+    indices = _indices_primer_ingreso(pacientes, encuentros)
     muestra = datos.loc[indices]
     y = objetivo.loc[indices]
-    filas = {}
+    filas, supuestos = {}, {}
     for columna, valores in muestra.items():
         tratamiento = reglas[columna].tratamiento
         if tratamiento == "numerica":
-            filas[columna] = _contraste_numerico(valores, y)
+            controles = _supuestos_numericos(valores, y)
+            filas[columna] = _contraste_numerico(valores, y, controles)
         elif columna in rangos:
             ordinal = rangos.loc[indices, columna].dropna()
-            tau, p = kendalltau(ordinal, y.loc[ordinal.index], variant="b")
-            filas[columna] = ("Kendall", p, "τ-b", tau, len(ordinal))
+            if ordinal.nunique() > 1 and y.loc[ordinal.index].nunique() == 2:
+                tau, p = kendalltau(ordinal, y.loc[ordinal.index], variant="b")
+                filas[columna] = ("Kendall", p, "τ-b", tau, len(ordinal))
+            else:
+                filas[columna] = ("Sin contraste", np.nan, "τ-b", np.nan, len(ordinal))
+            controles = {}
         else:
             filas[columna] = _contraste_nominal(valores, y)
-    return pd.DataFrame.from_dict(filas, orient="index", columns=[
+            tabla = pd.crosstab(valores, y)
+            controles = {"Esperadas mín.": np.nan, "Celdas esperadas <5": np.nan}
+            if min(tabla.shape) >= 2:
+                esperadas = np.outer(tabla.sum(axis=1), tabla.sum(axis=0)) / tabla.to_numpy().sum()
+                controles = {"Esperadas mín.": esperadas.min(),
+                             "Celdas esperadas <5": int((esperadas < 5).sum())}
+        supuestos[columna] = controles
+    contrastes = pd.DataFrame.from_dict(filas, orient="index", columns=[
         "Contraste", "p descriptivo", "Medida de efecto", "Efecto", "N del contraste",
     ])
+    return contrastes, pd.DataFrame.from_dict(supuestos, orient="index").reindex(contrastes.index)
 
 
-def seleccionar_variables(datos, objetivo, pacientes, reglas, *, faltantes, umbral=0.90):
-    """Ordena por información mutua ajustada y conserva asociaciones no redundantes."""
+def seleccionar_variables(datos, objetivo, pacientes, reglas, *, faltantes, encuentros, umbral=0.90):
+    """Devuelve selección, resumen, asociaciones y controles de los contrastes por paciente."""
     if not datos.index.equals(objetivo.index) or not datos.index.equals(pacientes.index):
         raise ValueError("Predictores, etiquetas y pacientes deben tener el mismo índice.")
     rangos = _rangos_ordinales(datos, reglas)
     asociaciones = _asociaciones_predictores(datos, reglas, rangos)
-    contrastes = _contrastes_por_paciente(datos, objetivo, pacientes, reglas, rangos)
+    contrastes, supuestos = _contrastes_por_paciente(datos, objetivo, pacientes, encuentros, reglas, rangos)
 
     filas = []
     for columna, valores in datos.items():
@@ -141,42 +187,5 @@ def seleccionar_variables(datos, objetivo, pacientes, reglas, *, faltantes, umbr
         if redundante is None:
             seleccionadas.append(columna)
 
-    ordinales = []
-    for columna, valores in rangos.items():
-        validos = valores.notna()
-        tau = kendalltau(valores[validos], objetivo[validos], variant="b").statistic
-        ordinales.append((columna, int(validos.sum()), tau))
-    kendall_objetivo = pd.DataFrame(
-        ordinales, columns=["Variable", "Pares", "Kendall τ-b"]
-    ).set_index("Variable")
     resumen["Decisión"] = pd.Series(decisiones)
-    return seleccionadas, resumen.join(contrastes), asociaciones, kendall_objetivo
-
-
-def comparar_metodos_relevancia(datos, objetivo, reglas, mi_ajustada):
-    """Puntúa cada variable con ANOVA F, χ² y MI ajustada y normaliza cada método por su máximo.
-
-    ANOVA F se aplica a numéricas y ordinales (como rango); χ² a nominales y binarias,
-    con la tabla de contingencia de la variable completa. La MI ajustada cubre todas.
-    """
-    rangos = _rangos_ordinales(datos, reglas)
-    filas = {}
-    for columna, valores in datos.items():
-        if reglas[columna].tratamiento == "numerica" or columna in rangos:
-            x = (rangos[columna] if columna in rangos else valores).astype(float)
-            validos = x.notna()
-            f, p = f_classif(x[validos].to_frame(), objetivo[validos])
-            filas[columna] = {"Tipo": "Numérica u ordinal", "ANOVA F": f[0], "p ANOVA": p[0]}
-        else:
-            resultado = chi2_contingency(pd.crosstab(valores, objetivo), correction=False)
-            filas[columna] = {
-                "Tipo": "Nominal", "χ²": resultado.statistic, "p χ²": resultado.pvalue,
-                "Categorías": valores.nunique(),
-            }
-    puntuaciones = pd.DataFrame.from_dict(filas, orient="index")
-    puntuaciones["MI ajustada"] = mi_ajustada.reindex(puntuaciones.index)
-    metodos = ["ANOVA F", "χ²", "MI ajustada"]
-    # Una MI ajustada negativa equivale a ninguna información: se recorta en cero.
-    normalizadas = puntuaciones[metodos].clip(lower=0)
-    normalizadas = normalizadas / normalizadas.max()
-    return puntuaciones.loc[mi_ajustada.index], normalizadas.loc[mi_ajustada.index]
+    return seleccionadas, resumen.join(contrastes), asociaciones, supuestos
