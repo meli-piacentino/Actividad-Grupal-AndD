@@ -1217,7 +1217,101 @@ def plot_matriz_asociaciones(matriz, metodo='spearman', annot=None, figsize=None
     return fig
 
 
-def plot_asociaciones_objetivo(resumen, medida='V de Cramér', top_n=15, objetivo='readmitted'):
+
+def plot_asociaciones_objetivo(
+    asociaciones,
+    medida,
+    top_n=15,
+    objetivo="readmisión temprana (<30 días)"
+):
+    """
+    Grafica las variables con mayor asociación con el objetivo
+    para una determinada medida.
+
+    Ordena las variables según la magnitud del coeficiente,
+    conservando su signo cuando corresponde.
+    """
+
+    datos = asociaciones.loc[
+        asociaciones["Medida"] == medida
+    ].dropna(subset=["Asociación"]).copy()
+
+    if datos.empty:
+        print(f"No hay asociaciones disponibles para {medida}.")
+        return
+
+    # Ordenar por magnitud de la asociación
+    datos["Magnitud"] = datos["Asociación"].abs()
+
+    datos = (
+        datos.sort_values("Magnitud", ascending=False)
+        .head(top_n)
+        .sort_values("Magnitud")
+    )
+
+    colores_tipo = {
+        "Numérica": "#157D80",
+        "Nominal": "#157D80",
+        "Ordinal": "#E4AF56",
+        "Binaria": "#157D80"
+    }
+
+    colores = datos["Tipo"].map(colores_tipo)
+
+    fig, ax = plt.subplots(
+        figsize=(10, max(3, len(datos) * 0.45 + 1.5))
+    )
+
+    barras = ax.barh(
+        datos["Variable"],
+        datos["Asociación"],
+        color=colores
+    )
+
+    # Etiquetas con los valores de los coeficientes
+    ax.bar_label(
+        barras,
+        fmt="%.3f",
+        padding=5,
+        fontsize=10
+    )
+
+    # Ajustar los límites según el rango observado
+    maximo = max(datos["Magnitud"].max() * 1.25, 0.01)
+
+    if medida in ["Punto-biserial", "Phi"]:
+        ax.set_xlim(-maximo, maximo)
+        ax.axvline(0, color="gray", linewidth=0.8)
+    else:
+        ax.set_xlim(0, maximo)
+
+    ax.set_xlabel(medida)
+    ax.set_ylabel("Variable")
+
+    ax.set_title(
+        f"Asociaciones con {objetivo}\n{medida}"
+    )
+
+    # Diferenciar variables nominales y ordinales
+    if datos["Tipo"].nunique() > 1:
+        from matplotlib.patches import Patch
+
+        leyenda = [
+            Patch(color=colores_tipo[tipo], label=tipo)
+            for tipo in datos["Tipo"].unique()
+        ]
+
+        ax.legend(handles=leyenda, title="Tipo de variable")
+
+    ax.grid(axis="x", alpha=0.2)
+    ax.set_axisbelow(True)
+
+    plt.tight_layout()
+    plt.show()
+
+
+
+def plot_asociaciones_objetivo_bis(resumen, medida='V de Cramér', top_n=15, objetivo='readmitted'):
     """Ranking de asociaciones con el objetivo, por medida estadística.
 
     Graficar V de Cramér y Eta² por separado: no son equivalentes.

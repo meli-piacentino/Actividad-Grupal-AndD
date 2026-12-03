@@ -719,3 +719,90 @@ def check_category_coverage(
         })
 
     return pd.DataFrame(results)
+
+def asociaciones_con_objetivo_binario(
+    df,
+    numericas,
+    nominales,
+    ordinales,
+    binarias,
+    objetivo="readmision_temprana",
+    max_categorias=30,
+    min_pares=30
+):
+    """
+    Calcula las asociaciones entre las variables predictoras
+    y una variable objetivo binaria.
+
+    Medidas utilizadas:
+        - Numéricas: correlación punto-biserial.
+        - Nominales: V de Cramér.
+        - Ordinales: V de Cramér.
+        - Binarias: coeficiente Phi.
+
+    Retorna un DataFrame con los coeficientes de asociación
+    y la cantidad de pares de observaciones válidas.
+    """
+
+    if df[objetivo].nunique(dropna=True) != 2:
+        raise ValueError("La variable objetivo debe ser binaria.")
+
+    filas = []
+
+    grupos = [
+        (numericas, "Numérica", "Punto-biserial"),
+        (nominales, "Nominal", "V de Cramér"),
+        (ordinales, "Ordinal", "V de Cramér"),
+        (binarias, "Binaria", "Phi")
+    ]
+
+    for variables, tipo, medida in grupos:
+
+        for col in variables:
+
+            if col == objetivo:
+                continue
+
+            cardinalidad = df[col].nunique(dropna=True)
+
+            if cardinalidad <= 1:
+                continue
+
+            if medida == "Punto-biserial":
+
+                valor, n = correlacion_punto_biserial(
+                    df[objetivo], df[col]
+                )
+
+            elif medida == "V de Cramér":
+
+                if cardinalidad > max_categorias:
+                    continue
+
+                valor, n = cramers_v(
+                    df[col], df[objetivo]
+                )
+
+            elif medida == "Phi":
+
+                valor, n = coeficiente_phi(
+                    df[col], df[objetivo]
+                )
+
+            if n >= min_pares:
+                filas.append({
+                    "Variable": col,
+                    "Tipo": tipo,
+                    "Medida": medida,
+                    "Asociación": valor,
+                    "N": n
+                })
+
+    return pd.DataFrame(
+        filas,
+        columns=["Variable", "Tipo", "Medida", "Asociación", "N"]
+    ).sort_values(
+        ["Medida", "Asociación"],
+        ascending=[True, False],
+        key=lambda x: x.abs() if x.name == "Asociación" else x
+    ).reset_index(drop=True)
