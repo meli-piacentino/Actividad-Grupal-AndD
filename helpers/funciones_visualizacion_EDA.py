@@ -1384,7 +1384,7 @@ def plot_numerica_vs_objetivo(df, numerica, objetivo='readmitted', showfliers=Fa
     return fig
 
 
-def plot_tabla_faltantes_por_grupo(tabla, grupo):
+def plot_tabla_faltantes_por_grupo(tabla, grupo, titulo=None):
     """Visualiza las tasas de ausencia mediante una tabla con escala de color."""
 
     columnas_info = [
@@ -1415,7 +1415,7 @@ def plot_tabla_faltantes_por_grupo(tabla, grupo):
             vmax=100,
             axis=None
         )
-        .set_caption(f"Porcentaje de faltantes según {grupo}")
+        .set_caption(titulo if titulo is not None else f"Porcentaje de faltantes según {grupo}")
         .set_properties(**{
             "padding": "8px",
             "text-align": "center"
