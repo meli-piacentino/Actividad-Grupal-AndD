@@ -211,10 +211,20 @@ def resumen_valores_extremos(df, variables):
 
 
 def limpiar_faltantes_eda(df, columnas=None):
-    """Devuelve una copia convirtiendo '?' y cadenas vacías en NA.
+    """
+    Devuelve una copia del DataFrame convirtiendo los signos
+    de interrogación y las cadenas vacías o compuestas
+    únicamente por espacios en valores faltantes (pd.NA).
 
-    IMPORTANTE: conserva la categoría literal 'None' (prueba no realizada).
-    Si pandas ya convirtió 'None' en NaN al importar, hay que releer el CSV.
+    La limpieza se aplica sobre las columnas de tipo object,
+    string o category.
+
+    Conserva las categorías explícitas asociadas a información
+    desconocida o no disponible, incluyendo el literal 'None'
+    de los resultados de laboratorio (medición no disponible).
+
+    Si pandas convirtió previamente el literal 'None' en NaN
+    durante la importación, es necesario releer el CSV.
     """
     datos = df.copy()
     columnas = list(datos.columns) if columnas is None else list(columnas)
@@ -291,7 +301,24 @@ def matriz_faltantes(df, columnas=None):
 
 
 def matriz_spearman(df, numericas, min_periodos=20):
-    """Devuelve matriz de Spearman y matriz N de pares completos."""
+    """
+    Calcula la matriz de correlaciones de Spearman y la matriz
+    de cantidad de pares de observaciones válidas.
+
+    Parámetros:
+        df: DataFrame que contiene los datos.
+        numericas: Lista de variables numéricas a analizar.
+        min_periodos: Cantidad mínima de pares de observaciones
+            válidas requeridos para calcular cada coeficiente.
+
+    Retorna:
+        corr: DataFrame con los coeficientes de Spearman.
+        n_pares: DataFrame con la cantidad de observaciones
+            válidas compartidas por cada par de variables.
+
+    Los valores faltantes se excluyen de manera independiente
+    para cada par de variables.
+    """
     datos = df[list(numericas)].apply(pd.to_numeric, errors='coerce')
     corr = datos.corr(method='spearman', min_periods=min_periodos)
     valido = datos.notna().astype('int64')
@@ -312,6 +339,39 @@ def matriz_kendall(df, numericas, min_periodos=20):
         ):
             corr.loc[columna, columna] = 1.0
     return corr, n_pares
+
+def verificar_pares_validos(n_pares, n_total):
+    """
+    Verifica la cantidad de observaciones válidas utilizadas
+    para el cálculo de las asociaciones entre variables.
+
+    Parámetros:
+        n_pares: Matriz de cantidad de pares válidos.
+        n_total: Cantidad total de observaciones del conjunto
+            de datos analizado.
+
+    Si todos los pares contienen la totalidad de las
+    observaciones, informa el resultado. En caso contrario,
+    muestra un resumen y la matriz de pares válidos.
+    """
+
+    if n_pares.eq(n_total).all().all():
+        print(
+            f"Todas las asociaciones se calculan utilizando "
+            f"la totalidad de las observaciones (N = {n_total})."
+        )
+
+    else:
+        print(
+            "No todas las asociaciones se calculan utilizando "
+            "la totalidad de las observaciones."
+        )
+
+        print(f"Total de observaciones: {n_total}")
+        print(f"Mínimo de pares válidos: {n_pares.min().min()}")
+        print(f"Máximo de pares válidos: {n_pares.max().max()}")
+
+        display(n_pares)
 
 
 def coeficiente_phi(serie_a, serie_b):
