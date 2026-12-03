@@ -413,7 +413,6 @@ def plot_categorical_bar_distribution(
 
     return ax
 
-
 def plot_categorical_pie(
     df,
     column,
@@ -423,26 +422,42 @@ def plot_categorical_pie(
     startangle=90,
     title=None,
     order=None,
-    ax=None
+    ax=None,
+    donut=False,
+    donut_width=0.35,
+    show_legend=False,
+    legend_ncol=2,
+    highlight_category=None,
+    highlight_label=None
 ):
     """
-    Genera un gráfico de torta para visualizar la proporción
-    de cada categoría de una variable.
+    Genera un gráfico de torta o de dona para visualizar
+    la proporción de cada categoría de una variable.
 
     Parámetros:
         df: DataFrame que contiene los datos.
         column: Nombre de la columna categórica.
         show_values: Si es True, muestra las frecuencias absolutas.
         show_percentages: Si es True, muestra los porcentajes.
-        palette: Paleta de colores del gráfico.
+        palette: Paleta de colores o diccionario categoría-color.
         startangle: Ángulo inicial del gráfico.
         title: Título personalizado (opcional).
         order: Orden personalizado de las categorías (opcional).
         ax: Eje de Matplotlib donde se dibujará el gráfico (opcional).
+        donut: Si es True, genera un gráfico de dona.
+        donut_width: Grosor del anillo del gráfico de dona.
+        show_legend: Si es True, muestra las etiquetas y
+            frecuencias en una leyenda externa.
+        legend_ncol: Cantidad de columnas de la leyenda.
+        highlight_category: Categoría cuyo porcentaje se
+            destaca en el centro del gráfico de dona.
+        highlight_label: Texto personalizado para la
+            categoría destacada.
     """
 
     values = df[column].dropna()
 
+    # Determinar el orden de las categorías
     if order is None:
         if isinstance(values.dtype, pd.CategoricalDtype) and values.dtype.ordered:
             order = values.cat.categories.tolist()
@@ -452,11 +467,29 @@ def plot_categorical_pie(
     counts = values.value_counts().reindex(order, fill_value=0)
     counts = counts[counts > 0]
 
-    if palette is None and column == "readmitted":
-        colors = [COLORES_READMISION.get(categoria, GRIS) for categoria in counts.index]
-    else:
-        colors = sns.color_palette(PALETA if palette is None else palette, n_colors=len(counts))
+    # Calcular frecuencias relativas
+    percentages = counts / counts.sum() * 100
 
+    # Asignar colores
+    if isinstance(palette, dict):
+        colors = [
+            palette.get(categoria, GRIS)
+            for categoria in counts.index
+        ]
+
+    elif palette is None and column == "readmitted":
+        colors = [
+            COLORES_READMISION.get(categoria, GRIS)
+            for categoria in counts.index
+        ]
+
+    else:
+        colors = sns.color_palette(
+            PALETA if palette is None else palette,
+            n_colors=len(counts)
+        )
+
+    # Formato de las etiquetas internas
     def format_label(pct):
         label = []
 
@@ -475,15 +508,87 @@ def plot_categorical_pie(
     if show_figure:
         fig, ax = plt.subplots(figsize=(7, 7))
 
-    ax.pie(
-        counts,
-        labels=counts.index,
-        colors=colors,
-        autopct=format_label if (show_values or show_percentages) else None,
-        startangle=startangle
-    )
+    # Configuración del gráfico
+    pie_kwargs = {
+        "labels": None if show_legend else counts.index,
+        "colors": colors,
+        "startangle": startangle,
+        "autopct": (
+            format_label
+            if not show_legend and (show_values or show_percentages)
+            else None
+        )
+    }
 
-    ax.set_title(title if title else f"Distribución de {column}")
+    # Configuración del gráfico de dona
+    if donut:
+        pie_kwargs["wedgeprops"] = {
+            "width": donut_width,
+            "edgecolor": "white",
+            "linewidth": 1.5
+        }
+        pie_kwargs["pctdistance"] = 1 - donut_width / 2
+
+    # Generar gráfico
+    pie_result = ax.pie(counts, **pie_kwargs)
+    wedges = pie_result[0]
+
+    # Leyenda externa
+    if show_legend:
+
+        legend_labels = []
+
+        for category, count in counts.items():
+
+            label = str(category)
+            details = []
+
+            if show_values:
+                details.append(f"{count}")
+
+            if show_percentages:
+                details.append(f"{percentages[category]:.1f}%")
+
+            if details:
+                label += f" ({', '.join(details)})"
+
+            legend_labels.append(label)
+
+        ax.legend(
+            wedges,
+            legend_labels,
+            loc="upper center",
+            bbox_to_anchor=(0.5, -0.02),
+            ncol=legend_ncol,
+            frameon=False,
+            fontsize=10
+        )
+
+    # Destacar una categoría en el centro de la dona
+    if donut and highlight_category in percentages.index:
+
+        ax.text(
+            0, 0.08,
+            f"{percentages[highlight_category]:.1f}%",
+            ha="center",
+            va="center",
+            fontsize=24,
+            fontweight="bold"
+        )
+
+        ax.text(
+            0, -0.13,
+            highlight_label if highlight_label is not None
+            else str(highlight_category),
+            ha="center",
+            va="center",
+            fontsize=11
+        )
+
+    # Configuración del título y los ejes
+    ax.set_title(
+        title if title else f"Distribución de {column}"
+    )
 
     ax.axis("equal")
 
@@ -493,6 +598,7 @@ def plot_categorical_pie(
         plt.show()
 
     return ax
+
 
 def plot_distributions(df, columns=None, n_cols=2, sample_size=1000, figsize=None):
     """
