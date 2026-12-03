@@ -326,7 +326,7 @@ def matriz_spearman(df, numericas, min_periodos=20):
     return corr, n_pares
 
 
-def matriz_kendall(df, numericas, min_periodos=20):
+def matriz_kendall_Bis(df, numericas, min_periodos=20):
     """Devuelve tau-b de Kendall y matriz N de pares completos."""
     datos = df[list(numericas)].apply(pd.to_numeric, errors='coerce')
     corr = datos.corr(method='kendall', min_periods=min_periodos)
@@ -338,6 +338,30 @@ def matriz_kendall(df, numericas, min_periodos=20):
             and n_pares.loc[columna, columna] >= min_periodos
         ):
             corr.loc[columna, columna] = 1.0
+    return corr, n_pares
+
+def matriz_kendall(df, numericas, min_periodos=20):
+    """
+    Devuelve la matriz de coeficientes de correlación de
+    Kendall τ-b y la matriz de cantidad de pares de
+    observaciones válidas.
+    """
+    datos = df[list(numericas)].apply(pd.to_numeric, errors='coerce')
+
+    corr = datos.corr(method='kendall')
+
+    valido = datos.notna().astype('int64')
+    n_pares = valido.T @ valido
+
+    # Excluir correlaciones con una cantidad insuficiente de pares válidos
+    corr = corr.where(n_pares >= min_periodos)
+
+    # Excluir correlaciones de variables constantes
+    for columna in datos:
+        if datos[columna].nunique(dropna=True) <= 1:
+            corr.loc[columna, :] = np.nan
+            corr.loc[:, columna] = np.nan
+
     return corr, n_pares
 
 def verificar_pares_validos(n_pares, n_total):
@@ -483,7 +507,7 @@ def cramers_v_desde_chi2(chi2, n, forma, *, corregido=True):
     return float(np.sqrt(phi2 / denom)) if denom > 0 else np.nan
 
 
-def matriz_cramers_v(df, categoricas, max_categorias=30, min_pares=30):
+def matriz_cramers_v_bis(df, categoricas, max_categorias=30, min_pares=30):
     """Matriz V de Cramér; omite columnas con demasiadas categorías.
 
     Se recomienda agrupar primero diag_1/diag_2/diag_3 por familias ICD-9.
@@ -500,6 +524,49 @@ def matriz_cramers_v(df, categoricas, max_categorias=30, min_pares=30):
             if n >= min_pares:
                 matriz.loc[a, b] = matriz.loc[b, a] = valor
     return matriz
+
+def matriz_cramers_v(df, categoricas, max_categorias=30, min_pares=30):
+    """
+    Devuelve la matriz de coeficientes V de Cramér y la matriz
+    de cantidad de pares de observaciones válidas.
+
+    No calcula asociaciones para variables constantes,
+    variables que superan la cardinalidad máxima establecida
+    o pares con una cantidad insuficiente de observaciones.
+    """
+    cols = list(categoricas)
+
+    matriz = pd.DataFrame(
+        np.nan, index=cols, columns=cols, dtype=float
+    )
+
+    # Cantidad de pares válidos
+    valido = df[cols].notna().astype('int64')
+    n_pares = valido.T @ valido
+
+    # Filtro por cardinalidad
+    cardinalidad = df[cols].nunique(dropna=True)
+
+    permitidas = [
+        c for c in cols
+        if 1 < cardinalidad[c] <= max_categorias
+    ]
+
+    # Cálculo de V de Cramér
+    for i, a in enumerate(permitidas):
+
+        if n_pares.loc[a, a] >= min_pares:
+            matriz.loc[a, a] = 1.0
+
+        for b in permitidas[i+1:]:
+            valor, n = cramers_v(df[a], df[b])
+
+            n_pares.loc[a, b] = n_pares.loc[b, a] = n
+
+            if n >= min_pares:
+                matriz.loc[a, b] = matriz.loc[b, a] = valor
+
+    return matriz, n_pares
 
 
 def eta_cuadrado(categorica, numerica):
