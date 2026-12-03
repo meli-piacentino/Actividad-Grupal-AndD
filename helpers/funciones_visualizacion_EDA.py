@@ -1382,3 +1382,53 @@ def plot_numerica_vs_objetivo(df, numerica, objetivo='readmitted', showfliers=Fa
     sns.despine(ax=ax)
     fig.tight_layout()
     return fig
+
+
+def plot_tabla_faltantes_por_grupo(tabla, grupo):
+    """Visualiza las tasas de ausencia mediante una tabla con escala de color."""
+
+    columnas_info = [
+        col for col in ["Grupo", "Descripción", "Registros"]
+        if col in tabla.columns
+    ]
+
+    columnas_porcentajes = [
+        col for col in tabla.columns
+        if col not in columnas_info
+    ]
+
+    formatos = {
+        col: "{:.2f} %"
+        for col in columnas_porcentajes
+    }
+
+    formatos["Registros"] = "{:,.0f}"
+
+    display(
+        tabla.style
+        .hide(axis="index")
+        .format(formatos, na_rep="—")
+        .background_gradient(
+            cmap="GnBu",
+            subset=columnas_porcentajes,
+            vmin=0,
+            vmax=100,
+            axis=None
+        )
+        .set_caption(f"Porcentaje de faltantes según {grupo}")
+        .set_properties(**{
+            "padding": "8px",
+            "text-align": "center"
+        })
+        .set_table_styles([
+            {
+                "selector": "caption",
+                "props": [
+                    ("font-size", "16px"),
+                    ("font-weight", "bold"),
+                    ("text-align", "left"),
+                    ("padding", "12px")
+                ]
+            }
+        ])
+    )

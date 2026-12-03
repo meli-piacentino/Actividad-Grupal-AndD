@@ -268,7 +268,9 @@ def resumen_faltantes(df, columnas=None):
     return salida.sort_values('Faltantes (%)', ascending=False).reset_index(drop=True)
 
 
-def faltantes_por_grupo(df, variable, grupo, min_registros=30):
+def faltantes_por_grupo(
+    df, variable, grupo, min_registros=30, etiquetas=None
+):
     """Porcentaje de ausencia en 'variable' por categoría observada de 'grupo'.
 
     Útil para explorar patrones MAR/MCAR, pero NO prueba un mecanismo MAR.
@@ -277,16 +279,34 @@ def faltantes_por_grupo(df, variable, grupo, min_registros=30):
         'Grupo': df[grupo].astype('string').fillna('Sin datos'),
         'Faltante': df[variable].isna(),
     })
+
     salida = (
         datos.groupby('Grupo', dropna=False)['Faltante']
         .agg(Registros='size', Faltantes='sum', Tasa='mean')
         .reset_index()
     )
+
     salida['Faltantes (%)'] = 100 * salida['Tasa']
     salida = salida.loc[salida['Registros'] >= min_registros]
-    return (salida.drop(columns='Tasa')
-                  .sort_values('Faltantes (%)', ascending=False)
-                  .reset_index(drop=True))
+
+    # Incorporar las descripciones de los códigos
+    if etiquetas is not None:
+        etiquetas = {
+            str(codigo): descripcion
+            for codigo, descripcion in etiquetas.items()
+        }
+
+        salida.insert(
+            1,
+            'Descripción',
+            salida['Grupo'].map(etiquetas).fillna(salida['Grupo'])
+        )
+
+    return (
+        salida.drop(columns='Tasa')
+        .sort_values('Faltantes (%)', ascending=False)
+        .reset_index(drop=True)
+    )
 
 
 def matriz_faltantes(df, columnas=None):
