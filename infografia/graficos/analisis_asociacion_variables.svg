@@ -6,7 +6,7 @@
   <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
    <cc:Work>
     <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
-    <dc:date>2026-12-03T05:34:00.240993</dc:date>
+    <dc:date>2026-12-03T22:28:21.473175</dc:date>
     <dc:format>image/svg+xml</dc:format>
     <dc:creator>
      <cc:Agent>
@@ -1691,7 +1691,7 @@ Q 8.6256 424.345932 8.6256 428.090868
 L 8.6256 530.851886 
 Q 8.6256 534.596821 26.4456 534.596821 
 z
-" clip-path="url(#p51c0eb86b8)" style="fill: #eaf3f3"/>
+" clip-path="url(#p2d2f5e4049)" style="fill: #eaf3f3"/>
    </g>
    <g id="patch_17">
     <path d="M 382.8456 534.596821 
@@ -1704,7 +1704,7 @@ Q 365.0256 424.345932 365.0256 428.090868
 L 365.0256 530.851886 
 Q 365.0256 534.596821 382.8456 534.596821 
 z
-" clip-path="url(#p51c0eb86b8)" style="fill: #eaf3f3"/>
+" clip-path="url(#p2d2f5e4049)" style="fill: #eaf3f3"/>
    </g>
    <g id="text_16">
     <!-- Hospitalizaciones previas -->
@@ -2637,7 +2637,7 @@ Q 8.6256 622.897396 8.6256 628.140305
 L 8.6256 715.382313 
 Q 8.6256 720.625222 26.4456 720.625222 
 z
-" clip-path="url(#p422a04997d)" style="fill: #eaf3f3"/>
+" clip-path="url(#pda29cedac7)" style="fill: #eaf3f3"/>
    </g>
    <g id="patch_19">
     <path d="M 382.8456 720.625222 
@@ -2650,7 +2650,7 @@ Q 365.0256 622.897396 365.0256 628.140305
 L 365.0256 715.382313 
 Q 365.0256 720.625222 382.8456 720.625222 
 z
-" clip-path="url(#p422a04997d)" style="fill: #eaf3f3"/>
+" clip-path="url(#pda29cedac7)" style="fill: #eaf3f3"/>
    </g>
    <g id="patch_20">
     <path d="M 26.4456 825.483404 
@@ -2663,7 +2663,7 @@ Q 8.6256 727.755578 8.6256 732.998487
 L 8.6256 820.240495 
 Q 8.6256 825.483404 26.4456 825.483404 
 z
-" clip-path="url(#p422a04997d)" style="fill: #eaf3f3"/>
+" clip-path="url(#pda29cedac7)" style="fill: #eaf3f3"/>
    </g>
    <g id="patch_21">
     <path d="M 382.8456 825.483404 
@@ -2676,7 +2676,7 @@ Q 365.0256 727.755578 365.0256 732.998487
 L 365.0256 820.240495 
 Q 365.0256 825.483404 382.8456 825.483404 
 z
-" clip-path="url(#p422a04997d)" style="fill: #eaf3f3"/>
+" clip-path="url(#pda29cedac7)" style="fill: #eaf3f3"/>
    </g>
    <g id="text_24">
     <!-- Redundancia -->
@@ -3773,10 +3773,10 @@ z
   </g>
  </g>
  <defs>
-  <clipPath id="p51c0eb86b8">
+  <clipPath id="p2d2f5e4049">
    <rect x="7.2" y="413.560519" width="712.8" height="149.797403"/>
   </clipPath>
-  <clipPath id="p422a04997d">
+  <clipPath id="pda29cedac7">
    <rect x="7.2" y="618.283636" width="712.8" height="209.716364"/>
   </clipPath>
  </defs>
