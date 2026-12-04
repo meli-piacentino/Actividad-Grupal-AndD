@@ -826,3 +826,142 @@ def asociaciones_con_objetivo_binario(
         ascending=[True, False],
         key=lambda x: x.abs() if x.name == "Asociación" else x
     ).reset_index(drop=True)
+
+
+
+def imputar_moda_por_paciente(
+    df,
+    variable,
+    columna_paciente="patient_nbr",
+    columna_encuentro="encounter_id",
+    valor_desconocido="Desconocido"
+):
+    """
+    Imputa valores faltantes mediante la moda única de los valores
+    originalmente registrados en encuentros previos del mismo paciente.
+
+    Se utiliza el orden creciente del identificador del encuentro
+    como aproximación al orden cronológico.
+
+    Ante empates o ausencia de información previa, asigna
+    valor_desconocido.
+
+    Conserva los valores originales y no utiliza valores previamente
+    imputados para realizar nuevas imputaciones.
+    """
+    historial = (
+        df[[columna_paciente, columna_encuentro, variable]]
+        .sort_values([columna_paciente, columna_encuentro])
+        .copy()
+    )
+
+    columna_imputada = f"{variable}_imputada"
+    historial[columna_imputada] = historial[variable].astype(object)
+
+    pacientes_con_faltantes = historial.loc[
+        historial[variable].isna(),
+        columna_paciente
+    ].unique()
+
+    for _, encuentros in historial[
+        historial[columna_paciente].isin(pacientes_con_faltantes)
+    ].groupby(columna_paciente):
+
+        faltantes = encuentros[encuentros[variable].isna()]
+
+        for idx, encuentro in faltantes.iterrows():
+
+            anteriores = encuentros.loc[
+                encuentros[columna_encuentro]
+                < encuentro[columna_encuentro],
+                variable
+            ].dropna()
+
+            modas = anteriores.mode()
+
+            if len(modas) == 1:
+                historial.loc[idx, columna_imputada] = modas.iloc[0]
+            else:
+                historial.loc[idx, columna_imputada] = valor_desconocido
+
+    return historial
+
+
+def resumen_imputacion(
+    historial,
+    variable,
+    valor_desconocido="Desconocido"
+):
+    """
+    Resume la cantidad y proporción de valores faltantes recuperados
+    y asignados a la categoría Desconocido.
+    """
+    columna_imputada = f"{variable}_imputada"
+
+    faltantes_originales = historial[variable].isna()
+
+    recuperados = (
+        faltantes_originales
+        & historial[columna_imputada].notna()
+        & historial[columna_imputada].ne(valor_desconocido)
+    )
+
+    no_recuperados = (
+        faltantes_originales
+        & historial[columna_imputada].eq(valor_desconocido)
+    )
+
+    resumen = pd.DataFrame({
+        "Encuentros": [
+            recuperados.sum(),
+            no_recuperados.sum()
+        ]
+    }, index=[
+        "Valores recuperados",
+        "Valores asignados a Desconocido"
+    ])
+
+    total_faltantes = faltantes_originales.sum()
+
+    resumen["Faltantes (%)"] = (
+        100 * resumen["Encuentros"] / total_faltantes
+        if total_faltantes else 0.0
+    )
+
+    resumen["Total (%)"] = (
+        100 * resumen["Encuentros"] / len(historial)
+        if len(historial) else 0.0
+    )
+
+    return resumen
+
+def comparar_distribucion_imputacion(
+    historial,
+    variable,
+    valor_desconocido="Desconocido"
+):
+    """
+    Compara la distribución de una variable categórica antes
+    y después de la imputación.
+    """
+    columna_imputada = f"{variable}_imputada"
+
+    resumen = pd.DataFrame({
+        "Antes de la imputación": (
+            historial[variable]
+            .astype(object)
+            .fillna(valor_desconocido)
+            .value_counts()
+        ),
+        "Después de la imputación": (
+            historial[columna_imputada]
+            .value_counts()
+        )
+    }).fillna(0).astype(int)
+
+    resumen["Diferencia"] = (
+        resumen["Después de la imputación"]
+        - resumen["Antes de la imputación"]
+    )
+
+    return resumen
