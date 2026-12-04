@@ -21,6 +21,7 @@ from sklearn.utils.validation import check_is_fitted
 from .agrupamiento import COLUMNAS_DIAGNOSTICO, agrupar_familias_icd9
 from .eda_utils import (
     VALORES_FALTANTES_CODIFICADOS,
+    imputar_moda_por_paciente,
     limpiar_faltantes_eda,
     texto_para_faltantes,
 )
@@ -172,14 +173,18 @@ def reglas_preparacion_readmision(columnas):
         elif regla.tratamiento == "ordinal":
             imputacion = "median" if _ordinal_por_rango(regla) else "most_frequent"
             reglas[columna] = replace(regla, imputacion=imputacion, escalar=True)
+        elif columna == "gender":
+            reglas[columna] = replace(regla, imputacion="most_frequent")
+        elif columna in {"medical_specialty", "payer_code"}:
+            reglas[columna] = replace(
+                regla, imputacion="mice", agrupacion="categorias_raras", frecuencia_minima=0.005,
+            )
         elif regla.tratamiento == "one_hot":
             opciones = {}
             if columna in MAPAS_ADMISION:
                 opciones["agrupacion"] = "admision"
             elif columna in COLUMNAS_DIAGNOSTICO:
                 opciones["agrupacion"] = "diagnosticos_icd9"
-            elif columna in {"medical_specialty", "payer_code"}:
-                opciones.update(agrupacion="categorias_raras", frecuencia_minima=0.005)
             reglas[columna] = replace(regla, imputacion=None, relleno=DESCONOCIDO, **opciones)
     return reglas
 
@@ -236,7 +241,7 @@ class AgrupadorCategoriasRaras(TransformerMixin, BaseEstimator):
         check_is_fitted(self, "categorias_frecuentes_")
         datos = X.copy()
         for columna, frecuentes in self.categorias_frecuentes_.items():
-            datos[columna] = X[columna].where(X[columna].isin(frecuentes), OTROS)
+            datos[columna] = X[columna].where(X[columna].isna() | X[columna].isin(frecuentes), OTROS)
         return datos
 
     def get_feature_names_out(self, input_features=None):
@@ -333,6 +338,15 @@ def _si_no(si, no):
         np.select([si.to_numpy(dtype=bool), no.to_numpy(dtype=bool)], ["Sí", "No"], default=""),
         index=si.index, dtype=object,
     ).replace("", np.nan)
+
+
+def predictores_desde_encuentros(encuentros):
+    """Prepara una partición de encuentros elegibles usando solo su historia anterior."""
+    historial = limpiar_faltantes_eda(encuentros.loc[:, [*IDENTIFICADORES, "race"]], columnas=["race"])
+    raza = imputar_moda_por_paciente(historial, "race", valor_desconocido=DESCONOCIDO)
+    X = encuentros.drop(columns=[*IDENTIFICADORES, OBJETIVO], errors="ignore")
+    X["race"] = raza["race_imputada"].reindex(X.index)
+    return derivar_predictores_readmision(X)
 
 
 def derivar_predictores_readmision(X):
@@ -522,6 +536,17 @@ def _columna_si_presente(columna, X):
     return [columna] if columna in X.columns else []
 
 
+def _contexto_mice(datos):
+    columnas = [
+        "age", *COLUMNAS_NUMERICAS, "admission_type_id", "admission_source_id",
+        *COLUMNAS_DIAGNOSTICO, "race", "gender", "medical_specialty", "payer_code",
+    ]
+    contexto = datos.loc[:, [c for c in columnas if c in datos]].copy()
+    if "age" in contexto:
+        contexto["age"] = contexto["age"].map(dict(zip(ORDEN_EDAD, range(len(ORDEN_EDAD))))).astype(float)
+    return contexto
+
+
 def crear_preparacion_variables(
     reglas, *, umbral_simple=0.05, max_iter=10, random_state=42,
     excluir_categoricas_constantes=True,
@@ -556,7 +581,7 @@ def crear_preparacion_variables(
                 for columna, regla in reglas.items() if regla.tratamiento != "excluir"
             },
             umbral_simple=umbral_simple, max_iter=max_iter,
-            random_state=random_state,
+            random_state=random_state, contexto_mice=_contexto_mice,
         )),
     ])
     return Pipeline(pasos)

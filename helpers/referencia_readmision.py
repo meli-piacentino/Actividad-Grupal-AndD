@@ -16,7 +16,7 @@ from helpers.estilo_graficos import AZUL, GRIS, TURQUESA
 from helpers.preprocesamiento import (
     DESCONOCIDO, GRUPO, IDENTIFICADORES, OBJETIVO,
     cargar_particiones_readmision, crear_codificador, excluir_fallecimientos, crear_preparacion_variables,
-    derivar_predictores_readmision, indices_remuestreo_hibrido, reglas_preparacion_readmision,
+    predictores_desde_encuentros, indices_remuestreo_hibrido, reglas_preparacion_readmision,
 )
 from helpers.seleccion_variables import seleccionar_variables
 
@@ -80,8 +80,8 @@ def memoria_mib(matriz):
 def construir_referencia(ruta_csv, umbral_varianza=UMBRAL_VARIANZA):
     """Reproduce la referencia del notebook 6: selección, codificación, PCA y remuestreo."""
     train, test = map(excluir_fallecimientos, cargar_particiones_readmision(ruta_csv))
-    X_train = derivar_predictores_readmision(train.drop(columns=[*IDENTIFICADORES, OBJETIVO]))
-    X_test = derivar_predictores_readmision(test.drop(columns=[*IDENTIFICADORES, OBJETIVO]))
+    X_train = predictores_desde_encuentros(train)
+    X_test = predictores_desde_encuentros(test)
     y_train, y_test = train[OBJETIVO], test[OBJETIVO]
 
     reglas = reglas_preparacion_readmision(X_train.columns)

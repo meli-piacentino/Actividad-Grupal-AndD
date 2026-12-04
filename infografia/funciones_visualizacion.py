@@ -1620,8 +1620,8 @@ def graficar_analisis_asociacion_variables():
         ),
         (
             "Selección de variables",
-            "Se requiere complementar el análisis "
-            "con otros métodos de selección."
+            "El notebook 6 selecciona por información mutua ajustada "
+            "y controla la redundancia en la cohorte elegible."
         )
     ]
 
@@ -2101,8 +2101,8 @@ def graficar_analisis_datos_faltantes():
 
     ax_patrones.text(
         0.5, 0.015,
-        "No se identificaron asociaciones marcadas entre "
-        "los indicadores de ausencia y la readmisión temprana.",
+        "La asociación de los indicadores con la readmisión fue pequeña. "
+        "El análisis por paciente de race se detalla en el notebook 3.",
         ha="center",
         va="center",
         fontsize=10,
@@ -2121,13 +2121,13 @@ def graficar_analisis_datos_faltantes():
 
     titulo_seccion(
         ax_tratamiento,
-        "Caracterización y propuestas de tratamiento"
+        "Mecanismos de ausencia y tratamiento aplicado"
     )
 
     mecanismos = [
-        (6, "Compatible con MAR", COLOR_PRINCIPAL),
+        (7, "Compatible con MAR", COLOR_PRINCIPAL),
         (2, "Parcialmente estructural", AZUL),
-        (3, "Indeterminado", GRIS)
+        (2, "Indeterminado", GRIS)
     ]
 
     for i, (cantidad, etiqueta, color) in enumerate(mecanismos):
@@ -2184,32 +2184,15 @@ def graficar_analisis_datos_faltantes():
     # ==========================================================
 
     tratamientos = [
-        (
-            "funnel-x",
-            "Evaluar exclusión",
-            "weight"
-        ),
-        (
-            "tag",
-            "Categoría Desconocido",
-            "Variables administrativas, raza, especialidad "
-            "médica, cobertura y diag_1"
-        ),
-        (
-            "git-branch",
-            "Diferenciar No aplica de Desconocido",
-            "diag_2 y diag_3, según la cantidad de diagnósticos"
-        ),
-        (
-            "flask-conical",
-            "Preservar información de disponibilidad",
-            "A1Cresult y max_glu_serum"
-        ),
-        (
-            "search",
-            "Evaluar registros individuales",
-            "gender"
-        )
+        ("funnel-x", "Excluir weight", "Solo el 3,10 % de los encuentros de train tiene peso registrado."),
+        ("tag", "Imputar especialidad y financiador con MICE",
+         "Primero se agrupan en Otros las categorías raras observadas en train."),
+        ("git-branch", "Distinguir faltantes administrativos y diagnósticos",
+         "Desconocido para el dato ausente. No aplica para el diagnóstico estructural."),
+        ("flask-conical", "Conservar la disponibilidad del laboratorio",
+         "A1Cresult y max_glu_serum aportan un rango ordinal y un indicador de medición."),
+        ("search", "Recuperar race y completar gender",
+         "race usa historia previa o Desconocido. gender usa la moda de train."),
     ]
 
     ALTO_RECUADRO = 0.115
@@ -3143,9 +3126,8 @@ def graficar_analisis_valores_extremos():
     ax_conclusion.text(
         0.09,
         0.34,
-        "Conservar los valores extremos y evaluar transformaciones "
-        "que reduzcan\n"
-        "la influencia de las colas sin perder información.",
+        "La entrega conserva los encuentros y usa cortes para los cuatro conteos.\n"
+        "La transformación logarítmica se compara como alternativa.",
         fontsize=11,
         color=COLOR_TEXTO,
         va="center",
