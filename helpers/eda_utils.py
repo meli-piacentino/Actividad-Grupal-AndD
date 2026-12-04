@@ -346,20 +346,6 @@ def matriz_spearman(df, numericas, min_periodos=20):
     return corr, n_pares
 
 
-def matriz_kendall_Bis(df, numericas, min_periodos=20):
-    """Devuelve tau-b de Kendall y matriz N de pares completos."""
-    datos = df[list(numericas)].apply(pd.to_numeric, errors='coerce')
-    corr = datos.corr(method='kendall', min_periods=min_periodos)
-    valido = datos.notna().astype('int64')
-    n_pares = valido.T @ valido
-    for columna in datos:
-        if (
-            datos[columna].nunique(dropna=True) > 1
-            and n_pares.loc[columna, columna] >= min_periodos
-        ):
-            corr.loc[columna, columna] = 1.0
-    return corr, n_pares
-
 def matriz_kendall(df, numericas, min_periodos=20):
     """
     Devuelve la matriz de coeficientes de correlación de
