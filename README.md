@@ -71,7 +71,7 @@ Al leer el CSV, `?` y los campos vacíos se interpretan como faltantes. También
 3. **PCA.** Ajustamos los ejes sobre train antes de remuestrear y proyectamos test con esos mismos ejes. Conservamos el mínimo de componentes que alcanza el 90 % de la varianza. Con los cuatro conteos discretizados, 38 componentes explican el 90,249 %. Guardamos también la matriz sin PCA para conservar la interpretación por variable.
 4. **Desbalance.** Con semilla 42, replicamos positivos hasta una razón positivos/negativos de 0,25 y luego submuestreamos negativos sin reemplazo hasta una razón de 0,50. Así pasamos de 9.023 positivos en 80.095 encuentros elegibles de train (11,27 %) a 17.768 positivos y 35.536 negativos (33,33 % de positivos). Las versiones con y sin PCA comparten filas, etiquetas y orden.
 
-Las internaciones previas tuvieron la mayor AMI con la readmisión, seguidas de las urgencias previas y el destino al alta. En el notebook 6 bis, HDBSCAN identificó 19 grupos en el mapa UMAP de train. Esos perfiles describen combinaciones de variables. Por ejemplo, en G14 el 59,8 % registró una urgencia previa y la readmisión del grupo fue del 16,70 %, frente al 11,27 % de todo el train elegible. La pertenencia al grupo se usó solo para el análisis exploratorio. [Selección de variables](notebooks/6_preprocesamiento_train_test.ipynb) · [Perfiles de los grupos](notebooks/6.bis_visualizacion_asociaciones.ipynb)
+Las internaciones previas tuvieron la mayor AMI con la readmisión, seguidas de las urgencias previas y el destino al alta. En el notebook 6 bis, HDBSCAN identificó 18 grupos en el mapa UMAP de train. Esos perfiles describen combinaciones de variables. Por ejemplo, en G18 el 99,9 % de los encuentros registró dos o más urgencias previas y la readmisión del grupo fue del 18,42 %, frente al 11,27 % de todo el train elegible. La pertenencia al grupo se usó solo para el análisis exploratorio. [Selección de variables](notebooks/6_preprocesamiento_train_test.ipynb) · [Perfiles de los grupos](notebooks/6.bis_visualizacion_asociaciones.ipynb)
 
 ### Por qué la entrega usa esta representación
 
@@ -98,7 +98,7 @@ El notebook 0 presenta el contexto y el estudio original. El recorrido de prepar
 4. [Variables derivadas y decisiones por variable](notebooks/4_nuevas_features_y_agrupamiento.ipynb). Faltantes, familias de diagnósticos, medicación, conteos de utilización, alta e ingreso.
 5. [Codificación de discretas](notebooks/5_codificacion_discretas.ipynb). Imputación MICE de especialidad y financiador, codificación de variables discretas y tratamiento de las pruebas de laboratorio.
 6. [Selección, codificación, PCA y remuestreo](notebooks/6_preprocesamiento_train_test.ipynb). Matriz de referencia y verificación de train y test.
-   - [6 bis. PCA, t-SNE y UMAP](notebooks/6.bis_visualizacion_asociaciones.ipynb). Biplot de PCA y comparación antes y después del preprocesamiento sobre los 80.095 encuentros elegibles de train. El gráfico final muestra los perfiles de los 19 grupos del UMAP preparado.
+   - [6 bis. PCA, t-SNE y UMAP](notebooks/6.bis_visualizacion_asociaciones.ipynb). Biplot de PCA y comparación antes y después del preprocesamiento sobre los 80.095 encuentros elegibles de train. El gráfico final muestra los perfiles de los 18 grupos del UMAP preparado.
 7. [Variantes y entrega final](notebooks/7_variantes_y_entrega.ipynb). Comparación de representaciones y matrices finales con los conteos discretizados, con y sin PCA.
 
 Otros archivos:
