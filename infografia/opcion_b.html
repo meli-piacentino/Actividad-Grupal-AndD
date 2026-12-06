@@ -147,9 +147,9 @@
     <div class="stage s-train">
       <div class="shead"><span class="nb">NB 1–3</span><span class="n">Etapa 3</span><h2>EDA en train</h2></div>
       <div class="sbody">
-        <div class="q">Faltantes (% de train)</div>
+        <div class="q">Principales faltantes (% de train)</div>
         <img class="chart" src="graficos/etapas/e3_faltantes.png" alt="Faltantes por variable en train">
-        <div class="small">Sin resultado de <code>A1Cresult</code>: 83,3 %.</div>
+        <div class="small">Sin resultado de <code>A1Cresult</code>:&nbsp;83,3&nbsp;%.<br>Sin resultado de <code>max_glu_serum</code>:&nbsp;94,8&nbsp;%.</div>
         <div class="q" style="margin-top:4px">Extremos que informan</div>
         <img class="chart" src="graficos/etapas/e3_readmision_number_inpatient.png" alt="Readmisión según number_inpatient">
         <div class="dec"><b>Decisión</b>Conservar los extremos válidos: son los pacientes de mayor riesgo.</div>
@@ -168,7 +168,7 @@
           <li><code>race</code>: moda de los encuentros previos del paciente (+24 en train y +10 en test).</li>
           <li><code>diag_1–3</code>: 9 familias ICD-9 · <code>No aplica</code>.</li>
           <li>Laboratorio: indicador <code>_medido</code> + resultado ordinal.</li>
-          <li>Conteos con cortes: <code>number_inpatient</code> 0 / 1 / 2+.</li>
+          <li>Cortes de conteos: <code>number_outpatient</code> 0 / 1+, <code>number_emergency</code> y <code>number_inpatient</code> 0 / 1 / 2+, <code>number_diagnoses</code> 1–8 / 9+.</li>
           <li>Nuevas variables: <code>num_medications_up</code>, <code>num_medications_down</code>, <code>num_diabetes_medications</code>.</li>
         </ul>
         <div class="dec"><b>Decisión</b>Los mismos grupos y modelos de imputación, aprendidos en train, se aplican a test.</div>
