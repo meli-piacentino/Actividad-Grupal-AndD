@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1920">
+<title>Readmisión temprana · mapa de etapas</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #1f2a33; --muted: #5b6b78; --faint: #8a97a3; --line: #dfe4e8; --bg: #f6f8f8;
+    --teal: #157d80; --teal-dark: #0f5d60; --teal-soft: #e6f2f2; --teal-light: #9bc9ca;
+    --c0: #245e83; --c1: #b64b39; --gray: #c3c9cf;
+    --start: #7fe3cf; --tr: #5fd3df; --tr-soft: #e3f7f9; --te: #e3b6f0; --te-soft: #f7ecfb; --hl: #e5484d;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { width: 1920px; min-height: 1080px; position: relative; padding-bottom: 34px; background: var(--bg); color: var(--ink);
+         font-family: "Inter", "Helvetica Neue", Arial, sans-serif; font-size: 14px; line-height: 1.35;
+         -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  code { font-family: "SF Mono", Menlo, monospace; font-size: .86em; background: #eef1f3; padding: 0 4px; border-radius: 4px; white-space: nowrap; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  header { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 30px;
+           padding: 30px 44px 22px; background: linear-gradient(120deg, #0f5d60, #157d80 70%); color: #fff; }
+  .eyebrow { font-size: 13px; letter-spacing: .12em; text-transform: uppercase; font-weight: 600; opacity: .85; }
+  h1 { font-size: 46px; font-weight: 800; letter-spacing: -.02em; line-height: 1.05; margin-top: 6px; }
+  .sub { font-size: 17px; opacity: .92; margin-top: 6px; }
+  .kpis { display: flex; gap: 12px; }
+  .kpis div { background: rgba(255,255,255,.13); border: 1px solid rgba(255,255,255,.25); border-radius: 12px; padding: 10px 16px; min-width: 132px; }
+  .kpis b { display: block; font-size: 28px; font-weight: 800; line-height: 1.1; }
+  .kpis span { font-size: 12.5px; opacity: .9; }
+  .kpis .accent { background: #fff; color: var(--ink); }
+  .kpis .accent b { color: var(--c1); }
+
+  .board { padding: 18px 44px 0; }
+  .lanes { display: grid; grid-template-columns: repeat(6, 1fr); gap: 0 22px; }
+  .stage { position: relative; display: flex; flex-direction: column; }
+  .stage:not(:last-child) .shead::after { content: ""; position: absolute; right: -19px; top: 50%; transform: translateY(-50%);
+      border-left: 13px solid var(--ink); border-top: 9px solid transparent; border-bottom: 9px solid transparent; }
+  .shead { position: relative; border-radius: 14px; padding: 10px 14px; min-height: 66px; display: flex; flex-direction: column; justify-content: center; }
+  .shead .n { font-size: 11.5px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: #24535a; }
+  .shead h2 { font-size: 19px; font-weight: 800; line-height: 1.15; }
+  .shead .nb { position: absolute; top: -9px; right: 10px; font-size: 11px; font-weight: 800; color: var(--hl); background: #fff;
+               border: 2px solid var(--hl); border-radius: 99px; padding: 1px 8px; }
+  .s-start .shead { background: var(--start); }
+  .s-train .shead { background: var(--tr); }
+  .sbody { font-size: 15px; min-height: 560px; flex: 1; background: #fff; border: 1px solid var(--line); border-radius: 14px; margin-top: 10px; padding: 14px 15px; display: flex; flex-direction: column; gap: 12px; }
+  .q { font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--teal); }
+  .big { white-space: nowrap; font-size: 34px; font-weight: 800; line-height: 1; color: var(--teal); }
+  .small { font-size: 13.5px; color: var(--muted); }
+  .dec { background: var(--teal-soft); border-left: 4px solid var(--teal); border-radius: 0 10px 10px 0; padding: 9px 11px; font-size: 13.5px; margin-top: auto; }
+  .dec b:first-child { display: block; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--teal-dark); margin-bottom: 2px; }
+
+  .hb { display: grid; grid-template-columns: auto 1fr; gap: 8px 8px; align-items: center; font-size: 12px; }
+  .hb .k { text-align: right; }
+  .hb .r { display: flex; align-items: center; gap: 5px; }
+  .hb .b { height: 13px; border-radius: 0 3px 3px 0; }
+  .hb .v { font-weight: 700; white-space: nowrap; font-size: 12px; }
+  .stack { display: flex; height: 22px; gap: 2px; }
+  .stack div:first-child { border-radius: 4px 0 0 4px; } .stack div:last-child { border-radius: 0 4px 4px 0; }
+  .mini-cols { display: flex; gap: 10px; align-items: flex-end; height: 130px; border-bottom: 2px solid #9aa5ae; position: relative; }
+  .mini-cols .c { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; }
+  .mini-cols .c b { font-size: 13px; white-space: nowrap; background: #fff; padding: 0 3px; position: relative; z-index: 2; margin-bottom: 2px; }
+  .mini-cols .c div { width: 100%; border-radius: 4px 4px 0 0; }
+  .mini-cols .ref { position: absolute; left: 0; right: 0; border-top: 2px dashed var(--c1); }
+  .mini-lbl { display: flex; gap: 10px; font-size: 12px; font-weight: 600; text-align: center; margin-top: 4px; }
+  .mini-lbl div { flex: 1; }
+  ul.tight { padding-left: 16px; font-size: 14.5px; } ul.tight li { margin-bottom: 8px; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .chipbox { border-radius: 10px; padding: 8px 10px; }
+
+  .testlane { display: grid; grid-template-columns: repeat(6, 1fr); gap: 0 22px; margin-top: 12px; align-items: stretch; }
+  .tl-label { grid-column: 1 / span 2; display: flex; align-items: center; gap: 12px; background: #7a4b8c; color: #fff; border-radius: 14px; padding: 10px 16px; }
+  .tl-label b { font-size: 20px; }
+  .tl-note { grid-column: 3 / span 2; display: flex; align-items: center; font-size: 13px; color: var(--muted); font-style: italic; padding: 0 10px; }
+  .tl-node { background: var(--te); border-radius: 14px; padding: 10px 14px; font-size: 13.5px; font-weight: 600; display: flex; flex-direction: column; justify-content: center; }
+  .tl-node small { font-weight: 500; color: #4f3a57; }
+
+  .bottom { display: grid; grid-template-columns: 1.1fr 1.1fr 1.1fr 1.5fr; gap: 16px; margin-top: 14px; }
+  .take { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 12px 16px; display: flex; gap: 14px; align-items: center; }
+  .take .k { font-size: 32px; font-weight: 800; color: var(--teal); line-height: 1; white-space: nowrap; }
+  .take p { font-size: 13.5px; }
+  .next { background: var(--ink); color: #dfe6ea; border-radius: 14px; padding: 12px 18px; font-size: 13px; }
+  .next b { color: #fff; }
+  img.chart { width: 100%; display: block; }
+  .src { font-size: 10.5px; color: var(--faint); }
+  .src code { font-size: 10px; }
+  .clusters { display: grid; grid-template-columns: 290px 250px 1fr; gap: 22px; margin-top: 12px; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 10px 18px; align-items: center; }
+  .clusters .shead { background: var(--tr); }
+  .clusters img.chart { width: 250px; }
+  .cl-text { font-size: 14px; }
+  .cl-text ul.tight { margin-top: 6px; font-size: 14px; } .cl-text ul.tight li { margin-bottom: 4px; }
+  footer { position: absolute; bottom: 10px; left: 44px; right: 44px; display: flex; justify-content: space-between; font-size: 11.5px; color: var(--faint); }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="eyebrow">Análisis de Datos · CEIA · FIUBA · Diabetes 130-US Hospitals (1999–2008)</div>
+    <h1>¿Quién vuelve al hospital antes de los 30 días?</h1>
+    <div class="sub">Seis etapas para pasar de un CSV clínico a matrices de entrenamiento y prueba sin fuga de información.</div>
+  </div>
+  <div class="kpis num">
+    <div><b>101.766</b><span>hospitalizaciones</span></div>
+    <div><b>71.518</b><span>pacientes</span></div>
+    <div><b>50</b><span>columnas</span></div>
+    <div class="accent"><b>11,2 %</b><span>readmisión &lt; 30 días</span></div>
+  </div>
+</header>
+
+<div class="board num">
+  <div class="lanes">
+
+    <!-- 1 -->
+    <div class="stage s-start">
+      <div class="shead"><span class="nb">NB 0</span><span class="n">Etapa 1</span><h2>Revisión inicial del CSV</h2></div>
+      <div class="sbody">
+        <div class="q">¿Qué queremos predecir?</div>
+        <img class="chart" src="graficos/etapas/e1_objetivo.png" alt="Proporción de NO, >30 y <30 en readmitted">
+        <p><code>readmitted = &lt;30</code> pasa a clase 1; <code>&gt;30</code> y <code>NO</code> forman la clase 0. La predicción se hace <b>al alta</b>.</p>
+        <div style="display:flex;gap:10px;align-items:center"><div class="big" style="color:var(--c1)">1 : 8</div><div class="small">hospitalizaciones con y sin readmisión temprana: clases desbalanceadas.</div></div>
+        <p class="small">Variables: 25 de tratamiento farmacológico, 6 administrativas, 4 diagnósticos, 4 demográficas, 3 de utilización previa, 3 de procedimientos y 2 de laboratorio.</p>
+        <div class="dec"><b>Decisión</b>Objetivo binario: readmisión dentro de los 30 días posteriores al alta.</div>
+      </div>
+    </div>
+
+    <!-- 2 -->
+    <div class="stage s-start">
+      <div class="shead"><span class="nb">NB 1</span><span class="n">Etapa 2</span><h2>Split por paciente</h2></div>
+      <div class="sbody">
+        <div class="q">Desafío: el mismo paciente en muchas filas</div>
+        <div style="display:flex;gap:10px;align-items:center"><div class="big">46 %</div><div class="small">de las filas son de los 16.773 pacientes con más de una internación (hasta 40).</div></div>
+        <div class="pair">
+          <div class="chipbox" style="background:var(--tr-soft)"><b style="font-size:20px">81.413</b><div class="small">train · 57.231 pac.</div></div>
+          <div class="chipbox" style="background:var(--te-soft)"><b style="font-size:20px">20.353</b><div class="small">test · 14.287 pac.</div></div>
+        </div>
+        <p>Sin fallecimientos (<code>discharge_disposition_id</code> 11, 19, 20, 21):</p>
+        <div class="pair">
+          <div class="chipbox" style="background:var(--tr-soft)"><b style="font-size:20px">80.095</b><div class="small">11,27 % clase 1</div></div>
+          <div class="chipbox" style="background:var(--te-soft)"><b style="font-size:20px">20.019</b><div class="small">11,66 % clase 1</div></div>
+        </div>
+        <div class="dec"><b>Decisión</b><code>StratifiedGroupKFold</code> (semilla 42) antes de explorar: <b>0 pacientes compartidos</b>.</div>
+      </div>
+    </div>
+
+    <!-- 3 -->
+    <div class="stage s-train">
+      <div class="shead"><span class="nb">NB 1–3</span><span class="n">Etapa 3</span><h2>EDA en train</h2></div>
+      <div class="sbody">
+        <div class="q">Principales faltantes (% de train)</div>
+        <img class="chart" src="graficos/etapas/e3_faltantes.png" alt="Faltantes por variable en train">
+        <div class="small">Sin resultado de <code>A1Cresult</code>:&nbsp;83,3&nbsp;%.<br>Sin resultado de <code>max_glu_serum</code>:&nbsp;94,8&nbsp;%.</div>
+        <div class="q" style="margin-top:4px">Extremos que informan</div>
+        <img class="chart" src="graficos/etapas/e3_readmision_number_inpatient.png" alt="Readmisión según number_inpatient">
+        <div class="dec"><b>Decisión</b>Conservar los extremos válidos: son los pacientes de mayor riesgo.</div>
+      </div>
+    </div>
+
+    <!-- 4 -->
+    <div class="stage s-train">
+      <div class="shead"><span class="nb">NB 4–5</span><span class="n">Etapa 4</span><h2>Preparar variables y MICE</h2></div>
+      <div class="sbody">
+        <div class="q">Una regla por variable</div>
+        <ul class="tight">
+          <li><code>weight</code>: <b>se excluye</b>.</li>
+          <li><code>medical_specialty</code>, <code>payer_code</code>: <code>Otros</code> (&lt; 0,5 %) + <b>MICE categórico</b>.</li>
+          <li>Códigos administrativos de ausencia → <code>Desconocido</code>.</li>
+          <li><code>race</code>: moda de los encuentros previos del paciente (+24 en train y +10 en test).</li>
+          <li><code>diag_1–3</code>: 9 familias ICD-9 · <code>No aplica</code>.</li>
+          <li>Laboratorio: indicador <code>_medido</code> + resultado ordinal.</li>
+          <li>Cortes de conteos: <code>number_outpatient</code> 0 / 1+, <code>number_emergency</code> y <code>number_inpatient</code> 0 / 1 / 2+, <code>number_diagnoses</code> 1–8 / 9+.</li>
+          <li>Nuevas variables: <code>num_medications_up</code>, <code>num_medications_down</code>, <code>num_diabetes_medications</code>.</li>
+        </ul>
+        <div class="dec"><b>Decisión</b>Los mismos grupos y modelos de imputación, aprendidos en train, se aplican a test.</div>
+      </div>
+    </div>
+
+    <!-- 5 -->
+    <div class="stage s-train">
+      <div class="shead"><span class="nb">NB 2 y 6</span><span class="n">Etapa 5</span><h2>Seleccionar variables</h2></div>
+      <div class="sbody">
+        <div class="q">Información mutua ajustada (AMI)</div>
+        <img class="chart" src="graficos/etapas/e5_ami.png" alt="Las seis variables con mayor información mutua ajustada">
+        <div style="display:flex;gap:10px;align-items:center"><div class="big" style="font-size:30px">48 → 36</div><div class="small">AMI &gt; 0 y redundancia ≥ 0,90 (sin exclusiones extra).</div></div>
+        <p class="small">Los contrastes (Mann–Whitney, Kendall τ-b, χ² y Fisher) usan un encuentro por paciente y solo ayudan a interpretar.</p>
+        <div class="dec"><b>Hallazgo</b>Asociaciones débiles (AMI &lt; 0,02): manda la historia de internaciones y urgencias.</div>
+      </div>
+    </div>
+
+    <!-- 6 -->
+    <div class="stage s-train">
+      <div class="shead"><span class="nb">NB 6–7</span><span class="n">Etapa 6</span><h2>PCA y remuestreo</h2></div>
+      <div class="sbody">
+        <div class="pair">
+          <div><div class="big">146</div><div class="small">predictores one-hot y estandarizados</div></div>
+          <div><div class="big">38</div><div class="small">componentes PCA (90,25 % de la varianza)</div></div>
+        </div>
+        <div class="q">Remuestreo híbrido de train</div>
+        <img class="chart" src="graficos/etapas/e6_remuestreo.png" alt="Clases antes y después del remuestreo">
+        <p class="small">PCA se ajusta <b>antes</b> de remuestrear. Se entregan las versiones con y sin PCA, con las mismas filas.</p>
+        <div class="dec"><b>Variantes en NB 7</b>Productos individuales en lugar de familias orales, cortes en lugar de <code>log1p</code>, y cruces por separado.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Test lane -->
+  <div class="testlane">
+    <div class="tl-label"><b>Test · 20.019</b><span style="font-size:13px">No participa en el EDA ni en ningún ajuste.</span></div>
+    <div class="tl-note">Las transformaciones aprendidas en train se aplican a test →</div>
+    <div class="tl-node">Aplicar imputación, codificación y escalas de train<small>mismos grupos, modelos MICE y medias</small></div>
+    <div class="tl-node">Proyectar con el PCA de train, sin remuestrear<small>2.334 positivos · prevalencia real</small></div>
+  </div>
+
+  <div class="clusters">
+    <div class="shead"><span class="nb">NB 6 bis</span><span class="n">Exploración complementaria</span><h2>Perfiles en el UMAP de train preparado</h2></div>
+    <img class="chart" src="graficos/etapas/e7_umap_grupos.png" alt="UMAP de train preparado con grupos destacados">
+    <div class="cl-text">
+      <p>Después de preparar las variables, UMAP + HDBSCAN separa <b>18 grupos</b>. Las tasas son descriptivas de train:</p>
+      <ul class="tight">
+        <li><b style="color:var(--c1)">G18 · 18,4 %</b>: casi todos con 2 o más urgencias previas.</li>
+        <li><b style="color:#655197">G14 · 17,2 %</b> vs <b style="color:#245e83">G7 · 13,8 %</b>: ambos redujeron la insulina; ese rasgo solo no explica la diferencia.</li>
+        <li><b style="color:var(--teal)">G8 · 8,7 %</b>: la tasa más baja (train: 11,27 %).</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="bottom">
+    <div class="take"><div class="k">2,6×</div><p>más readmisión temprana con <b>2 o más internaciones previas</b> que sin ninguna.</p></div>
+    <div class="take"><div class="k">27 %</div><p>de readmisión tras el alta a <b>rehabilitación</b>, contra 9 % al domicilio.</p></div>
+    <div class="take"><div class="k">2,1×</div><p>más readmisión temprana con <b>2 o más urgencias previas</b> que sin ninguna.</p></div>
+    <div class="next"><b>Próximo paso:</b> comparar clasificadores con validación agrupada por paciente, volver a ajustar la preparación dentro de cada bloque y priorizar métricas para clases desbalanceadas. Test se usa una sola vez.<br><span style="color:#9fb0bb">Limitaciones: sin fechas, laboratorio casi siempre ausente, datos de 1999–2008.</span></div>
+  </div>
+</div>
+
+<footer><span>Gráficos generados con <code>infografia/graficos_etapas.ipynb</code> · Grupo: Atilio Rausch · Catalina Insussarry · Meli Piacentino</span><span>UCI Machine Learning Repository · Strack et al. (2014) · github.com/meli-piacentino/Actividad-Grupal-AndD</span></footer>
+</body>
+</html>
