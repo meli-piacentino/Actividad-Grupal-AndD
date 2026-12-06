@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+
+<html lang="es">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=1920" name="viewport"/>
+<title>Readmisión temprana · mapa de etapas</title>
+
+<style>
+  :root {
+    --ink: #1f2a33; --muted: #5b6b78; --faint: #8a97a3; --line: #dfe4e8; --bg: #f6f8f8;
+    --teal: #157d80; --teal-dark: #0f5d60; --teal-soft: #e6f2f2; --teal-light: #9bc9ca;
+    --c0: #245e83; --c1: #b64b39; --gray: #c3c9cf;
+    --start: #7fe3cf; --tr: #5fd3df; --tr-soft: #e3f7f9; --te: #e3b6f0; --te-soft: #f7ecfb; --hl: #e5484d;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { width: 1920px; min-height: 1080px; position: relative; padding-bottom: 34px; background: var(--bg); color: var(--ink);
+         font-family: "Inter", "Helvetica Neue", Arial, sans-serif; font-size: 14px; line-height: 1.35;
+         -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  code { font-family: "SF Mono", Menlo, monospace; font-size: .86em; background: #eef1f3; padding: 0 4px; border-radius: 4px; white-space: nowrap; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  header { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 30px;
+           padding: 30px 44px 22px; background: linear-gradient(120deg, #0f5d60, #157d80 70%); color: #fff; }
+  .eyebrow { font-size: 13px; letter-spacing: .12em; text-transform: uppercase; font-weight: 600; opacity: .85; }
+  h1 { font-size: 46px; font-weight: 800; letter-spacing: -.02em; line-height: 1.05; margin-top: 6px; }
+  .sub { font-size: 17px; opacity: .92; margin-top: 6px; }
+  .kpis { display: flex; gap: 12px; }
+  .kpis div { background: rgba(255,255,255,.13); border: 1px solid rgba(255,255,255,.25); border-radius: 12px; padding: 10px 16px; min-width: 132px; }
+  .kpis b { display: block; font-size: 28px; font-weight: 800; line-height: 1.1; }
+  .kpis span { font-size: 12.5px; opacity: .9; }
+  .kpis .accent { background: #fff; color: var(--ink); }
+  .kpis .accent b { color: var(--c1); }
+
+  .board { padding: 18px 44px 0; }
+  .lanes { display: grid; grid-template-columns: repeat(6, 1fr); gap: 0 22px; }
+  .stage { position: relative; display: flex; flex-direction: column; }
+  .stage:not(:last-child) .shead::after { content: ""; position: absolute; right: -19px; top: 50%; transform: translateY(-50%);
+      border-left: 13px solid var(--ink); border-top: 9px solid transparent; border-bottom: 9px solid transparent; }
+  .shead { position: relative; border-radius: 14px; padding: 10px 14px; min-height: 66px; display: flex; flex-direction: column; justify-content: center; }
+  .shead .n { font-size: 11.5px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: #24535a; }
+  .shead h2 { font-size: 19px; font-weight: 800; line-height: 1.15; }
+  .shead .nb { position: absolute; top: -9px; right: 10px; font-size: 11px; font-weight: 800; color: var(--hl); background: #fff;
+               border: 2px solid var(--hl); border-radius: 99px; padding: 1px 8px; }
+  .s-start .shead { background: var(--start); }
+  .s-train .shead { background: var(--tr); }
+  .sbody { font-size: 15px; min-height: 560px; flex: 1; background: #fff; border: 1px solid var(--line); border-radius: 14px; margin-top: 10px; padding: 14px 15px; display: flex; flex-direction: column; gap: 12px; }
+  .q { font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--teal); }
+  .big { white-space: nowrap; font-size: 34px; font-weight: 800; line-height: 1; color: var(--teal); }
+  .small { font-size: 13.5px; color: var(--muted); }
+  .dec { background: var(--teal-soft); border-left: 4px solid var(--teal); border-radius: 0 10px 10px 0; padding: 9px 11px; font-size: 13.5px; margin-top: auto; }
+  .dec b:first-child { display: block; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--teal-dark); margin-bottom: 2px; }
+
+  .hb { display: grid; grid-template-columns: auto 1fr; gap: 8px 8px; align-items: center; font-size: 12px; }
+  .hb .k { text-align: right; }
+  .hb .r { display: flex; align-items: center; gap: 5px; }
+  .hb .b { height: 13px; border-radius: 0 3px 3px 0; }
+  .hb .v { font-weight: 700; white-space: nowrap; font-size: 12px; }
+  .stack { display: flex; height: 22px; gap: 2px; }
+  .stack div:first-child { border-radius: 4px 0 0 4px; } .stack div:last-child { border-radius: 0 4px 4px 0; }
+  .mini-cols { display: flex; gap: 10px; align-items: flex-end; height: 130px; border-bottom: 2px solid #9aa5ae; position: relative; }
+  .mini-cols .c { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; }
+  .mini-cols .c b { font-size: 13px; white-space: nowrap; background: #fff; padding: 0 3px; position: relative; z-index: 2; margin-bottom: 2px; }
+  .mini-cols .c div { width: 100%; border-radius: 4px 4px 0 0; }
+  .mini-cols .ref { position: absolute; left: 0; right: 0; border-top: 2px dashed var(--c1); }
+  .mini-lbl { display: flex; gap: 10px; font-size: 12px; font-weight: 600; text-align: center; margin-top: 4px; }
+  .mini-lbl div { flex: 1; }
+  ul.tight { padding-left: 16px; font-size: 14.5px; } ul.tight li { margin-bottom: 8px; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .chipbox { border-radius: 10px; padding: 8px 10px; }
+
+  .testlane { display: grid; grid-template-columns: repeat(6, 1fr); gap: 0 22px; margin-top: 12px; align-items: stretch; }
+  .tl-label { grid-column: 1 / span 2; display: flex; align-items: center; gap: 12px; background: #7a4b8c; color: #fff; border-radius: 14px; padding: 10px 16px; }
+  .tl-label b { font-size: 20px; }
+  .tl-note { grid-column: 3 / span 2; display: flex; align-items: center; font-size: 13px; color: var(--muted); font-style: italic; padding: 0 10px; }
+  .tl-node { background: var(--te); border-radius: 14px; padding: 10px 14px; font-size: 13.5px; font-weight: 600; display: flex; flex-direction: column; justify-content: center; }
+  .tl-node small { font-weight: 500; color: #4f3a57; }
+
+  .bottom { display: grid; grid-template-columns: 1.1fr 1.1fr 1.1fr 1.5fr; gap: 16px; margin-top: 14px; }
+  .take { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 12px 16px; display: flex; gap: 14px; align-items: center; }
+  .take .k { font-size: 32px; font-weight: 800; color: var(--teal); line-height: 1; white-space: nowrap; }
+  .take p { font-size: 13.5px; }
+  .next { background: var(--ink); color: #dfe6ea; border-radius: 14px; padding: 12px 18px; font-size: 13px; }
+  .next b { color: #fff; }
+  img.chart { width: 100%; display: block; }
+  .src { font-size: 10.5px; color: var(--faint); }
+  .src code { font-size: 10px; }
+  .clusters { display: grid; grid-template-columns: 290px 250px 1fr; gap: 22px; margin-top: 12px; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 10px 18px; align-items: center; }
+  .clusters .shead { background: var(--tr); }
+  .clusters img.chart { width: 250px; }
+  .cl-text { font-size: 14px; }
+  .cl-text ul.tight { margin-top: 6px; font-size: 14px; } .cl-text ul.tight li { margin-bottom: 4px; }
+  footer { position: absolute; bottom: 10px; left: 44px; right: 44px; display: flex; justify-content: space-between; font-size: 11.5px; color: var(--faint); }
+
+.lanes,.testlane{grid-template-columns: .91fr .98fr 1.12fr 1.24fr 1fr 1.12fr;gap:0 18px}.sbody{gap:10px;padding:13px;min-height:690px;font-size:14.5px}.shead h2{font-size:18px}.shead .nb{right:8px}.shead{padding:10px 12px}.stage:not(:last-child) .shead::after{right:-16px;border-left-width:11px}.prep{font-size:14px!important;line-height:1.35}.prep li{margin-bottom:8px!important}.bars{display:grid;gap:3px}.barlabel{font:12px monospace;color:var(--muted);overflow-wrap:anywhere}.barrow{display:flex;align-items:center;gap:5px;margin-bottom:4px;font-size:12px}.bartrack{flex:1;min-width:0}.bartrack i{display:block;height:13px}.barrow b{min-width:45px;text-align:right}.targetlabels{display:flex;justify-content:space-between;font-size:12px;text-align:center;margin-top:7px}.legend{font-size:12px;color:var(--teal)}.variant{border-top:1px solid var(--line);padding-top:9px;font-size:13px}.variant p{margin-top:6px}.clusters{grid-template-columns:240px 220px 1.2fr 1fr;gap:18px}.clusters img.chart{width:220px}.neighbors{border-left:1px solid var(--line);padding-left:18px}.neighbor{display:grid;grid-template-columns:55px 1fr 72px;align-items:center;gap:6px;font-size:12px;margin:7px 0}.diverge{position:relative;height:14px;background:#f0f3f4}.diverge:after{content:"";position:absolute;left:50%;height:100%;border-left:1px solid #87949b}.diverge i{position:absolute;height:100%}.checks{text-align:right;font-size:12px;color:var(--teal-dark);margin-top:7px}.small{font-size:13px}.chipbox{padding:8px}.bottom{grid-template-columns:1fr 1fr 1fr 1.65fr}.take p{font-size:13px}footer{font-size:10.5px}.mini-cols .ref{z-index:1}.mini-lbl{margin-top:-8px}.prepblocks {display:flex;flex-direction:column;gap:9px;font-size:14px;line-height:1.3}.prepblocks section+section{border-top:1px solid var(--line);padding-top:8px}.prepblocks p{margin-top:4px}.prepblocks .q{margin-bottom:5px}.prepblocks .pair{margin:5px 0 7px}
+</style>
+</head>
+<body>
+<header>
+<div>
+<div class="eyebrow">Análisis de Datos · CEIA · FIUBA · Diabetes 130-US Hospitals (1999–2008)</div>
+<h1>¿Quién vuelve al hospital antes de los 30 días?</h1>
+<div class="sub">Seis etapas para pasar de un CSV clínico a matrices de entrenamiento y prueba minimizando el riesgo de fuga de información.</div>
+</div>
+<div class="kpis num">
+<div><b>101.766</b><span>hospitalizaciones</span></div>
+<div><b>71.518</b><span>pacientes</span></div>
+<div><b>50</b><span>columnas</span></div>
+<div class="accent"><b>11,2 %</b><span>readmisión &lt; 30 días</span></div>
+</div>
+</header>
+<div class="board num">
+<div class="lanes">
+<!-- 1 -->
+<div class="stage s-start">
+<div class="shead"><span class="nb">NB 0</span><span class="n">Etapa 1</span><h2>Revisión inicial del CSV</h2></div>
+<div class="sbody">
+<div class="q">¿Qué queremos predecir?</div>
+<div><div class="stack" style="height:27px"><div style="width:53.9%;background:#c6d6e0"></div><div style="width:34.9%;background:#91b8ce"></div><div style="width:11.2%;background:var(--c1)"></div></div><div class="targetlabels"><span>NO<br/>53,9 %</span><span>&gt;30<br/>34,9 %</span><span style="color:var(--c1)">&lt;30<br/>11,2 %</span></div></div>
+<p><code>readmitted = &lt;30</code> pasa a clase 1; <code>&gt;30</code> y <code>NO</code> forman la clase 0. La predicción se hace <b>al alta</b>.</p>
+<div style="display:flex;gap:10px;align-items:center"><div class="big" style="color:var(--c1)">1 : 8</div><div class="small">hospitalizaciones con y sin readmisión temprana: clases desbalanceadas.</div></div>
+<p class="small">Variables: 25 de tratamiento farmacológico, 6 administrativas, 4 diagnósticas, 4 demográficas, 3 de utilización previa, 3 de procedimientos y 2 de laboratorio.</p>
+<div class="dec"><b>Decisión</b>Objetivo binario: readmisión antes de los 30 días posteriores al alta.</div>
+</div>
+</div>
+<!-- 2 -->
+<div class="stage s-start">
+<div class="shead"><span class="nb">NB 1</span><span class="n">Etapa 2</span><h2>Split por paciente</h2></div>
+<div class="sbody">
+<div class="q">Desafío: el mismo paciente en muchas filas</div>
+<div style="display:flex;gap:10px;align-items:center"><div class="big">46 %</div><div class="small">de las filas son de los 16.773 pacientes con más de una internación (hasta 40).</div></div>
+<div class="pair">
+<div class="chipbox" style="background:var(--tr-soft)"><b style="font-size:20px">81.413</b><div class="small">train · 80 % · 57.231 pac.</div></div>
+<div class="chipbox" style="background:var(--te-soft)"><b style="font-size:20px">20.353</b><div class="small">test · 20 % · 14.287 pac.</div></div>
+</div>
+<p>Se excluyen <b>1.652 egresos por fallecimiento</b>: no son elegibles para una readmisión posterior.</p>
+<div class="pair">
+<div class="chipbox" style="background:var(--tr-soft)"><b style="font-size:20px">80.095</b><div class="small">11,27 % clase 1</div></div>
+<div class="chipbox" style="background:var(--te-soft)"><b style="font-size:20px">20.019</b><div class="small">11,66 % clase 1</div></div>
+</div>
+<div class="dec"><b>Decisión</b><code>StratifiedGroupKFold</code> (semilla 42) antes de explorar: <b>0 pacientes compartidos</b>.</div>
+</div>
+</div>
+<!-- 3 -->
+<div class="stage s-train">
+<div class="shead"><span class="nb">NB 1–3</span><span class="n">Etapa 3</span><h2>EDA en train</h2></div>
+<div class="sbody">
+<div class="q">Principales faltantes (% de train)</div>
+<div class="small legend">■ Explícito (?)   <span style="color:#77aeb0">■ Codificado</span></div><div class="bars"><div class="barlabel">weight</div><div class="barrow"><div class="bartrack"><i style="width:96.90%;background:#157d80"></i></div><b>96,9 %</b></div><div class="barlabel">medical_specialty</div><div class="barrow"><div class="bartrack"><i style="width:48.80%;background:#157d80"></i></div><b>48,8 %</b></div><div class="barlabel">payer_code</div><div class="barrow"><div class="bartrack"><i style="width:39.60%;background:#157d80"></i></div><b>39,6 %</b></div><div class="barlabel">admission_type_id</div><div class="barrow"><div class="bartrack"><i style="width:10.20%;background:#9bc9ca"></i></div><b>10,2 %</b></div><div class="barlabel">admission_source_id</div><div class="barrow"><div class="bartrack"><i style="width:6.90%;background:#9bc9ca"></i></div><b>6,9 %</b></div><div class="barlabel">discharge_disposition_id</div><div class="barrow"><div class="bartrack"><i style="width:4.60%;background:#9bc9ca"></i></div><b>4,6 %</b></div></div>
+<div class="small">Sin resultado de <code>A1Cresult</code>: 83,3 %.<br/>Sin resultado de <code>max_glu_serum</code>: 94,8 %.</div>
+<p class="small">Ausencias asociadas entre administrativas; faltantes estructurales en diagnósticos y disponibilidad de laboratorio vinculada al ingreso.</p><div class="q" style="margin-top:4px">Extremos que informan</div>
+<div class="small">Train elegible: 11,27 %</div><div class="mini-cols" style="height:118px"><div class="ref" style="bottom:45.08%"></div><div class="c"><b>8,4 %</b><div style="height:33.6%;background:#a5c1d2"></div></div><div class="c"><b>12,9 %</b><div style="height:51.6%;background:#6996b0"></div></div><div class="c"><b>22,3 %</b><div style="height:89.2%;background:#245e83"></div></div></div><div class="mini-lbl"><div>0</div><div>1</div><div>2+</div></div><div class="small" style="text-align:center">number_inpatient</div>
+<div class="dec"><b>Decisión</b>Conservar los extremos válidos: pueden contener información relevante sobre el riesgo de readmisión.</div>
+</div>
+</div>
+<!-- 4 -->
+<div class="stage s-train">
+<div class="shead"><span class="nb">NB 4–5</span><span class="n">Etapa 4</span><h2>Preparar variables y MICE</h2></div>
+<div class="sbody">
+<div class="prepblocks">
+<section><div class="q">Exclusiones</div><p><code>weight</code>: 96,9 % de faltantes y AMI ≈ 0.</p><p><code>examide</code>, <code>citoglipton</code>: constantes.</p><p><code>diabetesMed</code>: redundancia exacta.</p></section>
+<section><div class="q">Agrupar e imputar</div><div class="pair"><div><div class="big" style="font-size:25px">70 → 20</div><div class="small">Especialidad médica</div></div><div><div class="big" style="font-size:25px">17 → 12</div><div class="small">Financiador</div></div></div><p>Otros (&lt;0,5 % de observados) + MICE categórico (3 iteraciones).</p><p>Administrativas: grupos semánticos + Desconocido.</p><p><code>race</code>: moda única previa o Desconocido (+24 train / +10 test).</p><p><code>gender</code>: moda de train.</p><div class="big" style="font-size:25px;margin-top:5px">695–759 → 9</div><p>Familias clínicas ICD-9 por diagnóstico + No aplica / Desconocido.</p><p>Laboratorio: indicador de medición + ordinal (mediana de train).</p></section>
+<section><div class="q">Farmacológicas</div><p>Orales: binarios (8,6 % cambia dosis).</p><p>Insulina: 4 estados (43,4 % cambia dosis).</p><p class="small">Porcentajes entre usos registrados.</p><p>3 conteos: productos utilizados, aumentos y reducciones.</p></section>
+<section><div class="q">Discretización</div><p>Ambulatorio: 0 / 1+</p><p>Urgencias e internaciones: 0 / 1 / 2+</p><p>Diagnósticos: 1–8 / 9+</p></section>
+</div>
+<div class="dec"><b>Decisión</b>Agrupamientos, cortes e imputación definidos en train y reutilizados en test.</div>
+</div>
+</div>
+<!-- 5 -->
+<div class="stage s-train">
+<div class="shead"><span class="nb">NB 2 y 6</span><span class="n">Etapa 5</span><h2>Seleccionar variables</h2></div>
+<div class="sbody">
+<div class="q">Información mutua ajustada (AMI)</div>
+<div class="bars"><div class="barlabel">number_inpatient</div><div class="barrow"><div class="bartrack"><i style="width:99.41%;background:#157d80"></i></div><b>0,0169</b></div><div class="barlabel">number_emergency</div><div class="barrow"><div class="bartrack"><i style="width:36.47%;background:#157d80"></i></div><b>0,0062</b></div><div class="barlabel">discharge_disposition_id</div><div class="barrow"><div class="bartrack"><i style="width:35.29%;background:#157d80"></i></div><b>0,0060</b></div><div class="barlabel">number_diagnoses</div><div class="barrow"><div class="bartrack"><i style="width:8.24%;background:#9bc9ca"></i></div><b>0,0014</b></div><div class="barlabel">number_outpatient</div><div class="barrow"><div class="bartrack"><i style="width:7.65%;background:#9bc9ca"></i></div><b>0,0013</b></div><div class="barlabel">num_medications_down</div><div class="barrow"><div class="bartrack"><i style="width:7.06%;background:#9bc9ca"></i></div><b>0,0012</b></div></div>
+<div style="display:flex;gap:10px;align-items:center"><div class="big" style="font-size:30px">48 → 36</div><div class="small">12 descartadas por AMI ≤ 0; 0 exclusiones adicionales por redundancia ≥ 0,90.</div></div>
+<p class="small">Los contrastes (Mann–Whitney, Kendall τ-b, χ² y Fisher) usan un encuentro por paciente y solo ayudan a interpretar.</p>
+<div class="dec"><b>Hallazgo</b>Asociaciones individuales débiles (AMI &lt; 0,02): internaciones y urgencias presentan la mayor AMI.</div>
+</div>
+</div>
+<!-- 6 -->
+<div class="stage s-train">
+<div class="shead"><span class="nb">NB 6–7</span><span class="n">Etapa 6</span><h2>PCA y remuestreo</h2></div>
+<div class="sbody">
+<div class="pair">
+<div><div class="big">146</div><div class="small">predictores one-hot y estandarizados</div></div>
+<div><div class="big">38</div><div class="small">componentes PCA (90,25 % de la varianza)</div></div>
+</div>
+<div class="small"><b>74 % menos dimensiones</b> mediante PCA.</div><div class="q">Remuestreo híbrido de train</div>
+<div class="small"><span style="color:var(--c1)">■ clase 1</span>   <span style="color:var(--c0)">■ clase 0</span></div><div class="small">Antes: 80.095 filas · 11,3 % clase 1</div><div class="stack" style="width:100%;height:34px;gap:0"><div style="width:11.27%;background:var(--c1)"></div><div style="flex:1;background:var(--c0)"></div></div><div class="small">Después: 53.304 filas · 33,3 % clase 1</div><div class="stack" style="width:66.55%;height:34px;gap:0"><div style="width:33.33%;background:var(--c1)"></div><div style="flex:1;background:var(--c0)"></div></div>
+<p class="small">Oversampling 0,25 → undersampling 0,50. PCA se ajusta <b>antes</b> de remuestrear. Se entregan las versiones con y sin PCA, con las mismas filas.</p>
+<div class="variant"><div class="q">Variantes en NB 7</div><p>Familias orales: 18 → 4 columnas del bloque oral; cruces historial × estadía: +9 columnas.</p><p><code>log1p</code>: menor MAE global, mayor error en extremos. Cortes: AMI aproximadamente conservada.</p></div><div class="dec"><b>Decisión final</b>Productos individuales, conteos discretizados y cruces por separado. Entrega con y sin PCA.</div>
+</div>
+</div>
+</div>
+<!-- Test lane -->
+<div class="testlane">
+<div class="tl-label"><b>Test · 20.019</b><span style="font-size:13px">No participa en el EDA ni en ningún ajuste.</span></div>
+<div class="tl-note">Las transformaciones aprendidas en train se aplican a test →</div>
+<div class="tl-node">Aplicar imputación, selección, codificación y escalas de train<small>mismos grupos, modelos MICE y medias</small></div>
+<div class="tl-node">Conservar 146 predictores y 38 componentes PCA, sin remuestrear<small>2.334 positivos · 11,66 %</small></div>
+</div><div class="checks">Controles finales   <b>0 faltantes reales</b> · <b>0 infinitos</b> · <b>0 pacientes compartidos</b></div>
+<div class="clusters">
+<div class="shead"><span class="nb">NB 6 bis</span><span class="n">Exploración complementaria</span><h2>Perfiles en el UMAP de train preparado</h2></div>
+<img alt="UMAP de train preparado con grupos destacados" class="chart" src="data:image/png;base64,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"/>
+<div class="cl-text">
+<p>UMAP + HDBSCAN: <b>18 grupos · 97,7 % agrupados</b>. Tasas descriptivas de train elegible, sin remuestreo.</p>
+<ul class="tight">
+<li><b style="color:var(--c1)">G18 · 18,4 %</b>: casi todos con 2 o más urgencias previas.</li>
+<li><b style="color:#655197">G14 · 17,2 %</b> vs <b style="color:#245e83">G7 · 13,8 %</b>: en ambos predomina la reducción de insulina; ese rasgo solo no explica la diferencia.</li>
+<li><b style="color:var(--teal)">G8 · 8,7 %</b>: la tasa más baja (train: 11,27 %).</li>
+</ul>
+</div>
+<div class="neighbors"><div class="q">Concentración local de readmisiones</div><div class="small">Cambio tras preparar datos (15 vecinos, excluyendo al paciente de referencia).</div><div class="neighbor"><b>PCA</b><div class="diverge"><i style="left:16.4%;width:33.6%;background:#b64b39"></i></div><b>-1,12 pp</b></div><div class="neighbor"><b>t-SNE</b><div class="diverge"><i style="left:50%;width:40.5%;background:#157d80"></i></div><b>+1,35 pp</b></div><div class="neighbor"><b>UMAP</b><div class="diverge"><i style="left:50%;width:40.2%;background:#157d80"></i></div><b>+1,34 pp</b></div><div class="small">Aumento modesto en t-SNE y UMAP; no implica mejora predictiva.</div></div></div>
+<div class="bottom">
+<div class="take"><div class="k">2,6×</div><p>la tasa de readmisión temprana con <b>2 o más internaciones previas</b> respecto de ninguna.</p></div>
+<div class="take"><div class="k">27 %</div><p>de readmisión tras el alta a <b>rehabilitación</b>, contra 9 % al domicilio.</p></div>
+<div class="take"><div class="k">2,1×</div><p>la tasa de readmisión temprana con <b>2 o más urgencias previas</b> respecto de ninguna.</p></div>
+<div class="next"><b>Próximo paso:</b> comparar clasificadores y variantes con validación agrupada por paciente; reajustar preparación y remuestreo dentro de cada fold. Priorizar métricas para clases desbalanceadas. Test reservado para evaluación final.<br/><span style="color:#c3d0d8">Limitaciones: sin fechas, laboratorio casi siempre ausente, calidad de MICE no evaluada y datos de 1999–2008.</span></div>
+</div>
+</div>
+<footer><span>Gráficos generados con <code>infografia/graficos_etapas.ipynb</code> · Grupo: Atilio Rausch · Catalina Insussarry · Melina Piacentino</span><span>UCI Machine Learning Repository · Strack et al. (2014) · github.com/meli-piacentino/Actividad-Grupal-AndD</span></footer>
+</body>
+</html>
