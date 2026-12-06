@@ -37,7 +37,7 @@ def _rangos_ordinales(datos, reglas):
 
 def _asociaciones_predictores(datos, reglas, rangos):
     numericas = [c for c in datos if reglas[c].tratamiento == "numerica"]
-    nominales = [c for c in datos if reglas[c].tratamiento == "one_hot" and c not in rangos]
+    nominales = [c for c in datos if reglas[c].tratamiento in {"one_hot", "binaria"} and c not in rangos]
     escalas = pd.concat([datos[numericas], rangos], axis=1)
     spearman, n_spearman = matriz_spearman(escalas, numericas)
     kendall, n_kendall = matriz_kendall(escalas, escalas.columns)

@@ -73,6 +73,12 @@ PRUEBAS_LABORATORIO = {
     "max_glu_serum": ("Norm", ">200", ">300"),
 }
 SUFIJO_MEDIDO = "_medido"
+NIVELES_BINARIOS = {
+    **dict.fromkeys(ANTIDIABETICOS_ORALES, ("No", "Sí")),
+    **{f"{prueba}{SUFIJO_MEDIDO}": ("No", "Sí") for prueba in PRUEBAS_LABORATORIO},
+    "change": ("No", "Ch"),
+    "gender": ("Female", "Male"),
+}
 ORDEN_EDAD = tuple(f"[{edad}-{edad + 10})" for edad in range(0, 100, 10))
 ORDEN_PESO = tuple(f"[{peso}-{peso + 25})" for peso in range(0, 200, 25)) + (">200",)
 DESCONOCIDO = "Desconocido"
@@ -173,8 +179,11 @@ def reglas_preparacion_readmision(columnas):
         elif regla.tratamiento == "ordinal":
             imputacion = "median" if _ordinal_por_rango(regla) else "most_frequent"
             reglas[columna] = replace(regla, imputacion=imputacion, escalar=True)
-        elif columna == "gender":
-            reglas[columna] = replace(regla, imputacion="most_frequent")
+        elif columna in NIVELES_BINARIOS:
+            reglas[columna] = replace(
+                regla, tratamiento="binaria", orden=NIVELES_BINARIOS[columna],
+                imputacion="most_frequent",
+            )
         elif columna in {"medical_specialty", "payer_code"}:
             reglas[columna] = replace(
                 regla, imputacion="mice", agrupacion="categorias_raras", frecuencia_minima=0.005,
@@ -492,6 +501,9 @@ TRANSFORMACIONES_NUMERICAS = {
 
 
 def _crear_transformador(columna, regla):
+    if regla.tratamiento == "binaria":
+        # El orden explícito fija el significado de 0/1 para train y test.
+        return OrdinalEncoder(categories=[list(regla.orden)])
     if regla.tratamiento == "numerica":
         pasos = []
         if regla.transformacion is not None:
